@@ -1,0 +1,35 @@
+<svg viewBox="-75 -8 700 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pocket Rush">
+<defs>
+ <linearGradient id="ice" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".52" stop-color="#fff"/><stop offset=".54" stop-color="#b3cff5"/><stop offset=".84" stop-color="#e3f4ff"/><stop offset="1" stop-color="#fff"/></linearGradient>
+ <linearGradient id="hot" x2=".03" y2="1"><stop stop-color="#fff88b"/><stop offset=".22" stop-color="#ffea17"/><stop offset=".55" stop-color="#ffcf00"/><stop offset=".57" stop-color="#ffab00"/><stop offset="1" stop-color="#ff7211"/></linearGradient>
+ <pattern id="check" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 0h40v40H0z" fill="#0b1834"/><path d="M0 0h20v20H0z M20 20h20v20H20z" fill="white"/></pattern>
+ <g id="pocket" fill-rule="evenodd">
+ <path d="M0 0H69L81 12V50L68 63H29V93H0ZM29 22V42H52V22Z"/>
+ <path d="M101 0H159L172 13V79L158 93H100L87 80V14ZM117 23V70H142V23Z"/>
+ <path d="M193 0H263V24H210V69H263V93H193L180 80V14Z"/>
+ <path d="M271 0H301V36L329 0H365L326 45L361 93H325L301 56V93H271Z"/>
+ <path d="M366 0H442V22H395V36H435V56H395V71H442V93H366Z"/>
+ <path d="M448 0H542L536 24H507V93H476V24H448Z"/>
+ </g>
+ <g id="rush" fill-rule="evenodd">
+ <path d="M0 0H96L112 16V62L95 79H87L114 125H68L49 82H39V125H0ZM39 28V55H73V28Z"/>
+ <path d="M123 0H163V93H195V0H235V106L216 125H140L123 108Z"/>
+ <path d="M265 0H363L352 31H287V46H341L356 61V104L335 125H234L248 93H315V77H262L247 62V18Z"/>
+ <path d="M369 0H409V44H444V0H484V125H444V78H409V125H369Z"/>
+ </g>
+ <g id="words"><use href="#pocket"/><use href="#rush" x="41" y="101"/></g>
+</defs>
+<g transform="translate(65 67) rotate(-5.4) skewX(-14)" stroke-linejoin="round">
+ <use href="#words" transform="translate(2 9)" stroke="#030d21" stroke-width="25" fill="#060d1a"/>
+ <use href="#words" stroke="#eef8ff" stroke-width="22" fill="#fff"/>
+ <use href="#words" stroke="#081737" stroke-width="16" fill="#07142b"/>
+ <path d="M-28 105H36V219L-63 218Z" fill="#091933"/>
+ <path d="M-26 106H34V169L-50 168Z" fill="url(#check)"/>
+ <path d="M-64 174H34V191H-55Z M-93 198H34V225H-78Z" fill="#fa3420" stroke="#0b1731" stroke-width="5"/>
+ <path d="M39 230H533L490 247Z" fill="#f73422" stroke="#071830" stroke-width="5"/>
+ <use href="#pocket" transform="translate(0 5)" fill="#4573b3" stroke="#040f28" stroke-width="6"/>
+ <use href="#pocket" fill="url(#ice)" stroke="#fff" stroke-width="1.4"/>
+ <use href="#rush" x="41" y="106" fill="#e5370f" stroke="#120f1f" stroke-width="7"/>
+ <use href="#rush" x="41" y="101" fill="url(#hot)" stroke="#fff888" stroke-width="1.8"/>
+ <path fill="#fff" d="M189 -10L193 0L224 3L194 5L188 20L187 6L164 3L186 1Z M484 91L487 99L508 101L487 103L482 116L481 103L457 101L481 99Z"/>
+</g></svg>

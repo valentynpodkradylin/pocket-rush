@@ -1,0 +1,10 @@
+node_modules/
+*.log
+.env
+.env.*
+*.zip
+qa*.js
+qa*.mjs
+qa.html
+.DS_Store
+Thumbs.db

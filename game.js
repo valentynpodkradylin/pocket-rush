@@ -1,0 +1,253 @@
+import {View} from './view.js'
+import {Race,cars,items,clamp,courses} from './sim.js'
+import {Sound} from './audio.js'
+import {icon} from './icons.js'
+import {$,clock,menu,route,laps,title,minimap,power} from './menus.js'
+let opt={track:0,sound:true,music:68,fx:71,car:0,cam:0,level:1,laps:3,solo:false,quality:0},books={}
+let persistent=true
+try{Object.assign(opt,JSON.parse(localStorage.getItem('pr.options')));books=JSON.parse(localStorage.getItem('pr.times'))||{}}catch{persistent=false}
+if(!courses[opt.track])opt.track=0
+function save(){
+ try{localStorage.setItem('pr.options',JSON.stringify(opt));localStorage.setItem('pr.times',JSON.stringify(books))}catch{persistent=false}
+}
+const sound=new Sound(opt),gl=$('gl'),hud=$('hud'),atlas=$('atlas')
+const keys=new Set(),pointers=new Map()
+let view,race,mode='home',prev='home',countdown=0,last=0,accum=0,lastCount=0,hudTime=0,toast='',toastTime=0,itemLast='',angle=.28,grab,active=true
+function refresh(){
+ $('sound').innerHTML=icon(opt.sound?'sound':'mute')
+ $('sound').setAttribute('aria-pressed',String(opt.sound))
+ const t=courses[opt.track]
+ $('mapname').textContent=t.name
+ const shape=document.querySelector('.track .route')
+ shape.innerHTML=route(opt.track);shape.style.stroke=t.color
+ $('desc').textContent=laps(opt.laps)+' • '+title(opt)+' • '+Math.round(t.distance)+' м'
+}
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
+if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)document.querySelector('[data-go="full"]').hidden=true
+refresh()
+function unpress(){
+ keys.clear();pointers.clear()
+ document.querySelectorAll('.press').forEach(e=>e.classList.remove('press'))
+}
+function home(){
+ unpress();mode='home';prev='home';sound.set('menu');$('menu').inert=false
+ $('menu').hidden=$('art').hidden=false;hud.hidden=gl.hidden=$('veil').hidden=true
+ gl.className='';document.body.appendChild(gl);$('card').innerHTML=''
+ refresh()
+}
+function popup(id){
+ if(id==='garage'&&!view){
+  try{view=new View(gl)}catch(e){return problem(e)}
+ }
+ if(mode!==id){prev=mode;mode=id}
+ $('menu').inert=true;hud.inert=true
+ menu(id,opt,books,race,gl)
+ if(!persistent&&['records','finish'].includes(id))$('card').insertAdjacentHTML('beforeend','<p>Хранилище браузера недоступно. Результаты сохранятся до закрытия страницы.</p>')
+}
+function problem(e){
+ console.error(e)
+ home();$('loading').hidden=true
+ $('veil').hidden=false;mode='error'
+ $('card').innerHTML='<h2>Не удалось открыть 3D</h2><p>Для игры нужен WebGL 2. Попробуйте включить аппаратное ускорение в браузере и перезагрузите страницу.</p><button data-go="home" class="race">В меню</button>'
+}
+function back(){
+ if(mode==='pause')resume()
+ else if(mode==='finish')home()
+ else if(prev==='pause')popup('pause')
+ else home()
+}
+function update(k,dir=1){
+ if(k==='sound'||k==='solo')opt[k]=!opt[k]
+ else if(k==='laps')opt.laps=[1,3,5][([1,3,5].indexOf(opt.laps)+dir+3)%3]
+ else{
+  let n={track:courses.length,car:6,cam:2,level:3,quality:3}[k]
+  opt[k]=(opt[k]+n+dir)%n
+ }
+ sound.volume();refresh();save()
+}
+function pause(){
+ if(mode!=='race')return
+ unpress();sound.set('pause');popup('pause')
+}
+function resume(){
+ unpress();mode='race';$('veil').hidden=true;hud.inert=false
+ view.resize();last=performance.now();sound.set('race')
+}
+function notice(txt,dur=1.36){toast=txt;toastTime=dur}
+function fx(type,c){
+ if(c.i)return
+ sound.effect(type);view.effect(type)
+ if(type==='lap')notice('Круг '+c.lap+'   •   '+clock(c.splits.at(-1)),2.1)
+ if(type==='spin')notice('Занос!')
+ if(type==='jump')notice('Суперпрыжок!',.75)
+ if(type==='wind')notice('Воздушный поток!',.83)
+ if(type==='magnet')notice('Магнит!',.75)
+ if(type==='charge')notice('Заряд нитро',.74)
+ if(type==='pick')notice(items[c.item]+'!',.84)
+ if(type==='land'&&c.air>.58)notice('Прыжок!',.64)
+ if(type==='respawn')view.hdg=c.h
+}
+async function start(){
+ if(mode==='loading')return
+ unpress();mode='loading'
+ $('veil').hidden=true;$('loading').hidden=false
+ try{
+  await Promise.all([atlas.decode(),document.fonts.load('18px Exo'),new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))])
+  if(!view)view=new View(gl)
+  gl.className='';document.body.appendChild(gl)
+  race=new Race(opt,fx);view.setup(race,atlas)
+  countdown=3.2;lastCount=4;accum=hudTime=toastTime=0;itemLast=''
+  $('menu').hidden=$('art').hidden=true;gl.hidden=hud.hidden=false;hud.inert=false
+  $('pos').textContent=opt.solo?'1':'6';$('total').textContent=opt.solo?'/ 1':'/ 6'
+  $('loading').hidden=true;mode='race';sound.set('race')
+  drawHud(0);view.render(race,.016,opt);last=performance.now()
+  if(document.hidden)pause()
+ }catch(e){problem(e)}
+}
+function finish(){
+ unpress();sound.set('menu');popup('finish');save()
+}
+function nitro(){
+ if(mode!=='race'||countdown>0)return
+ if(!race.nitro()&&race.player.energy<33)notice('Нужен заряд',.74)
+}
+function use(){if(mode==='race'&&countdown<=0)race.use()}
+function reset(){if(mode==='race'&&countdown<=0)race.reset()}
+async function full(){
+ try{
+  let doc=document.documentElement
+  if(document.fullscreenElement||document.webkitFullscreenElement)await(document.exitFullscreen||document.webkitExitFullscreen).call(document)
+  else await(doc.requestFullscreen||doc.webkitRequestFullscreen).call(doc)
+ }catch{document.querySelector('[data-go="full"]').hidden=true}
+}
+function handle(e){
+ const b=e.target.closest('[data-go]')
+ if(!b||mode==='loading')return
+ let {go,key,dir,id}=b.dataset
+ if(go!=='sound'&&go!=='use')sound.effect('click')
+ if(['settings','track','garage','records','help'].includes(go)){popup(go);return}
+ if(go==='change'){update(key,+dir);popup(mode);return}
+ if(go==='circuit'){opt.track=+id;save();refresh();popup(mode);return}
+ if(go==='paint'){opt.car=+id;save();popup(mode);return}
+ if(go==='sound'){update('sound');sound.effect('click');return}
+ const act={back,home,start,full,pause,resume,use,nitro,reset}
+ act[go]?.()
+}
+document.addEventListener('click',handle)
+document.addEventListener('input',e=>{
+ const k=e.target.dataset.setting
+ if(k){opt[k]=+e.target.value;opt.sound=true;sound.volume();refresh();save()}
+})
+document.addEventListener('change',e=>{if(e.target.dataset.setting)popup(mode)})
+document.addEventListener('pointerdown',e=>{
+ sound.start()
+ if(mode==='garage'&&e.target===gl){grab=e.clientX;gl.setPointerCapture(e.pointerId)}
+ const b=e.target.closest('[data-key]')
+ if(!b||mode!=='race')return
+ e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('press');pointers.set(e.pointerId,b)
+})
+document.addEventListener('pointermove',e=>{
+ if(mode==='garage'&&grab!=null){angle+=(e.clientX-grab)*.017;grab=e.clientX}
+})
+function release(e){
+ grab=null
+ let b=pointers.get(e.pointerId)
+ if(b){pointers.delete(e.pointerId);b.classList.remove('press')}
+}
+for(let k of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(k,release)
+function down(...codes){
+ for(const k of codes)if(keys.has(k))return true
+ for(const b of pointers.values())if(codes.includes(b.dataset.key))return true
+ return false
+}
+window.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ let k=e.code
+ if(k==='Tab')return
+ sound.start()
+ if(e.target.type==='range'&&k.startsWith('Arrow'))return
+ if((k==='Enter'||k==='Space')&&e.target.closest?.('button')&&mode!=='race')return
+ if(['Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Enter'].includes(k))e.preventDefault()
+ if(e.repeat)return
+ keys.add(k)
+ if(k==='Escape'||k==='KeyP'){
+  if(mode==='race')pause()
+  else if(mode!=='home'&&mode!=='loading')back()
+ }else if(mode==='race'){
+  if(k==='Space')use()
+  if(k==='KeyE')nitro()
+  if(k==='KeyR')reset()
+  if(k==='KeyC'){update('cam');notice(opt.cam?'Высокая камера':'Низкая камера')}
+ }else if(k==='Enter'&&['home','track','finish','records'].includes(mode))start()
+ else if(k==='Enter'&&mode==='pause')resume()
+ else if(['track','records'].includes(mode)&&(k==='ArrowLeft'||k==='ArrowRight')){
+  update('track',k==='ArrowLeft'?-1:1);popup(mode)
+ }
+ else if(mode==='garage'&&(k==='ArrowLeft'||k==='ArrowRight')){
+  update('car',k==='ArrowLeft'?-1:1);popup('garage')
+ }
+ if(k==='KeyM'){update('sound');if(mode==='settings')popup('settings')}
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('blur',()=>{unpress();pause()})
+document.addEventListener('visibilitychange',()=>{
+ active=!document.hidden
+ if(!active){pause();sound.ctx?.suspend()}else sound.ctx?.resume()
+})
+window.addEventListener('resize',()=>{view?.resize();if(mode==='pause')view.render(race,0,opt)})
+function drawHud(dt){
+ const p=race.player
+ let n=Math.ceil(countdown)
+ if(n!==lastCount&&n>=0&&n<=3){sound.effect(n?'count':'go');lastCount=n}
+ $('mid').textContent=countdown>0?Math.min(3,n):race.time<.72?'СТАРТ!':''
+ toastTime-=dt;hudTime-=dt
+ if(hudTime<=0){
+  hudTime=.046;minimap(race)
+  hud.classList.toggle('turbo',p.boost>0)
+  $('pos').textContent=race.order.indexOf(p)+1
+  const surface=race.track.ground(p.s,p.l)
+  $('sector').textContent=({fast:'Попутная лента',slow:'Встречная лента',sand:'Рыхлый песок',water:'Мелководье',bridge:'Верхний путь',slick:'Скользкий пол'})[surface]||race.track.zone(p.s).title
+  $('nitro').classList.toggle('empty',p.energy<33)
+  $('nitro').classList.toggle('burn',p.boost>.25)
+  for(let i=0;i<3;i++)$('nitro').querySelectorAll('.energy b')[i].style.setProperty('--battery',clamp((p.energy-i*33)/33)*100+'%')
+  $('lapnum').textContent=p.lap+' / '+opt.laps
+  $('speed').textContent=Math.round(p.speed*2.42)
+  $('bar').firstElementChild.style.width=(clamp(p.speed/34)*100)+'%'
+  $('toast').textContent=p.wrong>1?'Не туда!':toastTime>0?toast:p.shield>0?'Щит  '+Math.ceil(p.shield):p.magnet>0?'Магнит  '+Math.ceil(p.magnet):''
+  if(itemLast!==p.item){
+   let slot=$('item')
+   itemLast=p.item
+   slot.classList.toggle('ready',p.item>=0)
+   slot.querySelector('i').innerHTML=p.item<0?'?':icon(power[p.item])
+   slot.querySelector('b').textContent=items[p.item]||''
+   slot.setAttribute('aria-label',items[p.item]||'Нет бонуса')
+  }
+ }
+ $('timer').textContent=clock(race.time)
+}
+function loop(t){
+ requestAnimationFrame(loop)
+ const dt=clamp((t-last)/1000,0,.1)
+ last=t
+ if(!active)return
+ if(mode==='garage'){
+  if(grab==null)angle+=dt*.43
+  view.garage(opt.car,angle);return
+ }
+ if(mode!=='race')return
+ const input={
+  steer:+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),
+  gas:+down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),
+  drift:down('ShiftLeft','ShiftRight')
+ }
+ countdown-=dt
+ if(countdown<=0){
+  accum+=dt
+  while(accum>=.01&&!race.player.finish){race.step(.01,input);accum-=.01}
+  sound.drive(race.player)
+ }
+ view.render(race,dt,opt,down('KeyV'))
+ drawHud(dt)
+ if(race.player.finish)finish()
+}
+requestAnimationFrame(loop)

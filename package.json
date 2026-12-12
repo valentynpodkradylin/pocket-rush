@@ -1,0 +1,13 @@
+{
+  "name": "pocket-rush",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node build.mjs", "test": "node checks.mjs && node geometry-checks.mjs && node clearance.mjs"},
+  "dependencies": {
+    "@fontsource/exo-2": "^5.3.1",
+    "@fontsource/russo-one": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

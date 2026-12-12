@@ -1,0 +1,50 @@
+<style>/*css*/</style>
+<div id="art"><img src="@cover@" alt="" draggable="false"></div>
+<div id="menu">
+ <div class="utilities">
+  <button id="sound" class="square" aria-label="Звук" title="Звук" data-go="sound"></button>
+  <button class="square" title="Настройки" aria-label="Настройки" data-go="settings" data-icon="gear"></button>
+  <button class="square" title="Во весь экран" aria-label="Во весь экран" data-go="full" data-icon="full"></button>
+ </div>
+ <div class="main">
+  <div id="logo">@logo@</div>
+  <nav>
+   <button class="race gold" data-go="start"><i data-icon="flag"></i><b>На старт</b><i data-icon="go"></i></button>
+   <button class="race mapnav" data-go="track"><i data-icon="route"></i><b>Трассы</b><i data-icon="right"></i></button>
+   <button class="race" data-go="garage"><i data-icon="car"></i><b>Гараж</b><i data-icon="right"></i></button>
+   <button class="race" data-go="records"><i data-icon="cup"></i><b>Рекорды</b><i data-icon="right"></i></button>
+  </nav>
+ </div>
+ <button data-go="help" class="help"><i data-icon="pad"></i>Управление</button>
+ <button data-go="track" class="track"><svg viewBox="-65 -62 132 126" class="route"></svg><span><b id="mapname">Магазин игрушек</b><small id="desc"></small></span><i data-icon="right"></i></button>
+</div>
+<canvas id="gl" hidden></canvas>
+<div id="hud" hidden>
+ <div id="place" class="slab"><b id="pos">6</b><span id="total">/ 6</span></div>
+ <div id="lap" class="slab"><small>КРУГ</small><strong id="lapnum">1 / 3</strong></div>
+ <div id="timer" class="slab">00:00.00</div>
+ <div class="utilities">
+  <button data-go="reset" class="square" title="На трассу (R)" aria-label="Вернуть машинку" data-icon="reset"></button>
+  <button data-go="pause" class="square" title="Пауза (Esc)" aria-label="Пауза" data-icon="pause"></button>
+ </div>
+ <canvas id="map" width="336" height="304"></canvas>
+ <div id="mid"></div>
+ <div id="toast"></div>
+ <div id="meter"><strong id="speed">0</strong> км/ч<div id="bar"><div></div></div></div>
+ <button data-go="nitro" id="nitro" aria-label="Нитро (E)"><i data-icon="nitro"></i><span>НИТРО <em>E</em><span class="energy"><b></b><b></b><b></b></span></span></button>
+ <div id="sector"></div>
+ <button data-go="use" id="item"><i></i><b></b><small>ПРОБЕЛ</small></button>
+ <div class="touch">
+  <div class="drive left">
+   <button data-key="ArrowLeft" aria-label="Влево" data-icon="left"></button>
+   <button data-key="ArrowRight" aria-label="Вправо" data-icon="right"></button>
+  </div>
+  <div class="drive right">
+   <button class="brake" data-key="ArrowDown" aria-label="Тормоз и задний ход" data-icon="brake"></button>
+   <button class="gas" data-key="ArrowUp" aria-label="Газ" data-icon="gas"></button>
+  </div>
+  <button data-key="ShiftLeft" id="drift">Дрифт</button>
+ </div>
+</div>
+<div id="veil" hidden><section id="card"></section></div>
+<div id="loading" hidden>ЗАГРУЗКА<span>...</span></div>

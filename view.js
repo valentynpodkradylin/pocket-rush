@@ -1,0 +1,274 @@
+import {vehicle,studio} from './bodywork.js'
+import * as T from 'three'
+import {cars,delta,mix,clamp} from './sim.js'
+import {makeRoad,makeFloor} from './road.js'
+import {group,cyl,ring,box,flat,blob,batch,panel,label,sphere,paint} from './model.js'
+import {store} from './store.js'
+import {playspace} from './playspace.js'
+import {horizon} from './horizon.js'
+const pi=Math.PI
+function battery(){
+ const g=group()
+ cyl(g,0x172e48,0,0,0,.383,1.12,12)
+ cyl(g,flat(0x26f5ff),0,.046,0,.406,.787,12)
+ cyl(g,flat(0x9fffff),0,.637,0,.167,.141,10)
+ for(let i of [-1,1]){
+  cyl(g,0xd3ffff,0,.5*i,0,.412,.086,12)
+  box(g,0x043a57,0,.037,i*.406,.409,.111,.036)
+  box(g,0x043a57,0,.037,i*.406,.123,.483,.036)
+ }
+ return batch(g)
+}
+function pickup(){
+ let g=group()
+ let m=label((c,w,h)=>{
+  let grad=c.createLinearGradient(0,0,0,h)
+  grad.addColorStop(0,'#ffed49');grad.addColorStop(1,'#ff9200');c.fillStyle=grad;c.fillRect(0,0,w,h)
+  c.strokeStyle='#fff99b';c.lineWidth=12;c.strokeRect(4,4,w-8,h-8)
+  c.fillStyle='#132240';c.textAlign='center';c.font='italic 900 192px Exo, Arial';c.fillText('?',w/2,189)
+ },224,224)
+ box(g,m,0,0,0,1.01,1.01,1.01)
+ return g
+}
+function lighting(g){
+ g.add(new T.HemisphereLight(0xfffaff,0xb3c8eb,1.83))
+ let sun=new T.DirectionalLight(0xffedcc,2.16);sun.position.set(6,13,7);g.add(sun)
+ let rim=new T.DirectionalLight(0xaacfff,1.23);rim.position.set(-3,4,-9);g.add(rim)
+}
+export class View{
+ constructor(canvas){
+  this.r=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
+  const r=this.r
+  r.autoClear=true
+  this.camera=new T.PerspectiveCamera(65,1,.092,475)
+  this.mirror=this.camera.clone()
+  this.ref=new T.WebGLRenderTarget(512,288)
+  this.asphalt=makeFloor(this.ref.texture)
+  this.scene=new T.Scene()
+  this.scene.background=new T.Color(0xbddffa)
+  this.scene.fog=new T.FogExp2(0xc6e4ff,.006)
+  lighting(this.scene)
+  this.hemi=this.scene.children[0]
+  this.models=cars.map(vehicle)
+  this.showroom=new T.Scene()
+  lighting(this.showroom)
+  this.scene.environment=this.showroom.environment=studio()
+  const base=group(this.showroom)
+  cyl(base,0x111e37,0,-.17,0,1.93,.26,64)
+  cyl(base,0x354965,0,-.04,0,1.865,.064,64)
+  ring(base,flat(0x3ed5ff),0,-.078,0,1.924,.022,64).rotation.x=pi/2
+  ring(base,flat(0x7aade3),0,-.004,0,1.723,.011,64).rotation.x=pi/2
+  batch(base)
+  this.resize()
+ }
+ resize(){
+  this.w=innerWidth;this.h=innerHeight
+  this.scale=Math.min(devicePixelRatio,1.6,Math.sqrt(1760000/this.w/this.h))
+  this.resolution()
+ }
+ resolution(){
+  const W=Math.floor(this.w*this.scale),H=Math.floor(this.h*this.scale)
+  this.r.setSize(W,H,false)
+  this.asphalt.uniforms.size.value.set(W,H)
+  this.ref.setSize(Math.floor(W*.36),Math.floor(H*.36))
+  this.camera.aspect=W/H;this.camera.updateProjectionMatrix()
+ }
+ setup(race,img){
+  if(this.track!==race.track){
+   const track=this.track=race.track
+   if(this.world){
+    this.scene.remove(this.world)
+    const textures=new Set(),mats=new Set(),geos=new Set()
+    this.world.traverse(o=>{if(o.isMesh){geos.add(o.geometry);mats.add(o.material);if(o.material.map)textures.add(o.material.map)}})
+    geos.forEach(g=>g.dispose())
+    mats.forEach(m=>{if(m!==this.asphalt)m.dispose()})
+    textures.forEach(m=>m.dispose())
+   }
+   this.world=group(this.scene)
+   horizon(this.world,track,this.asphalt.uniforms.time)
+   this.floor=makeRoad(this.world,track,this.asphalt)
+   this.fans=playspace(this.world,track)
+   this.sections=store(this.world,img,track)
+   for(let chunk of this.sections)Object.assign(chunk,track.at(chunk.s))
+   this.scene.background.setHex(track.sky)
+   this.scene.fog.color.setHex(track.fog)
+   this.asphalt.uniforms.fogCol.value.setHex(track.fog)
+   this.hemi.color.setHex(track.id===1?0xa2beff:0xfffaff)
+   this.hemi.intensity=track.id===1?1.28:1.86
+   const goal=pickup(),energy=battery()
+   this.picks=race.boxes.concat(race.cells).map((b,i)=>{
+    const fuel=i>=race.boxes.length
+    const root=group(this.world,b.x,b.y,b.z,b.h),item=(fuel?energy:goal).clone()
+    const ground=group(root)
+    ground.rotation.x=Math.atan(track.pitch(b.s,b.l))
+    root.add(item);blob(ground,0,0,1.82,1.82)
+    ring(ground,flat(fuel?0x3afcff:0xffcd00),0,.054,0,.675,.036).rotation.x=pi/2
+    return {root,item,fuel}
+   })
+  }
+  if(!this.ready){
+   this.oils=Array.from({length:16},()=>cyl(this.scene,paint(0x17172d,true),0,.037,0,1.41,.029,18))
+   this.waves=Array.from({length:8},()=>ring(this.scene,flat(0x37eeff,{transparent:true}),0,.31,0,1,.037,40))
+   this.skids=Array.from({length:110},()=>panel(this.scene,flat(0x12182b,{transparent:true,opacity:.57,depthWrite:false}),0,0,0,.23,.63,0,-pi/2))
+   this.dust=Array.from({length:50},()=>sphere(this.scene,flat(0xffd382,{transparent:true,depthWrite:false}),0,0,0,.053))
+   this.ready=true
+  }
+  this.fpsTime=0;this.frames=0
+  this.resize()
+  this.zone=null;this.hdg=race.player.h;this.hit=0;this.fov=this.w<this.h?76:62
+  this.clock=0;this.skid=0;this.spark=0;this.lastSkid=0
+  this.skids.concat(this.dust).forEach(m=>m.visible=false)
+  this.models.forEach(m=>this.scene.remove(m.root))
+  race.racers.forEach(c=>this.scene.add(this.models[c.idx].root))
+ }
+ garage(idx,angle){
+  let model=this.models[idx],cam=this.camera
+  this.models.forEach(m=>this.showroom.remove(m.root))
+  this.showroom.add(model.root)
+  model.root.position.set(0,0,0)
+  model.root.rotation.y=angle
+  model.car.position.y=0;model.car.rotation.set(0,0,0)
+  model.shell.rotation.set(0,0,0);model.car.visible=true
+  model.halo.visible=model.shield.visible=model.flame.visible=false
+  model.shade.rotation.set(-pi/2,0,0)
+  model.aerial.rotation.set(-.1,0,0)
+  model.shade.position.y=.01
+  model.wheels.forEach(w=>w.rotation.set(0,0,0))
+  cam.position.set(2.9,1.76,-3.3);cam.lookAt(0,idx===2||idx===5?.79:.662,0)
+  cam.fov=idx===2||idx===5?45:41;cam.aspect=1.7;cam.updateProjectionMatrix()
+  this.r.render(this.showroom,cam)
+ }
+ effect(type){
+  if(type==='crash'||type==='spin'||type==='land')this.hit=type==='land'?.061:.137
+ }
+ render(race,dt,opt,look=false){
+  const p=race.player,cam=this.camera,track=race.track
+  const range=opt.quality===2||opt.quality===0&&this.slow?76:126
+  for(const chunk of this.sections)chunk.g.visible=(p.x-chunk.x)**2+(p.z-chunk.z)**2<range*range
+  let zone=track.zone(p.s)
+  if(this.zone!==zone){
+   this.zone=zone
+   const special={space:0x29295b,arcade:0x47295e,reef:0x007aa4,stock:0x8595ae,parking:0x495271,metro:0x384c67}
+   const tint=special[zone.type]??track.fog
+   this.scene.fog.color.setHex(tint);this.asphalt.uniforms.fogCol.value.setHex(tint)
+   this.hemi.intensity=special[zone.type]?1.31:track.id===1?1.08:1.85
+   this.density=special[zone.type]?.016:track.id===1?.0052:.0066
+  }
+  this.clock+=dt;this.hit*=Math.exp(-dt*8)
+  this.asphalt.uniforms.time.value=this.clock
+  this.scene.fog.density=mix(this.scene.fog.density,this.density,1-Math.exp(-dt*7))
+  this.asphalt.uniforms.fogDensity.value=this.scene.fog.density
+  for(const f of this.fans){
+   f.root.visible=Math.abs(track.diff(f.v.s,p.s))<94
+   if(f.root.visible)f.animate(this.clock)
+  }
+  this.picks.forEach(({root,item,fuel},i)=>{
+   const b=fuel?race.cells[i-race.boxes.length]:race.boxes[i]
+   const depth=(b.x-p.x)*Math.sin(this.hdg)-(b.z-p.z)*Math.cos(this.hdg)
+   root.visible=b.cool===0&&Math.abs(track.diff(b.s,p.s))<77&&(look?-depth:depth)>-.67
+   if(!root.visible)return
+   item.rotation.y=this.clock*1.9+i*.51;item.rotation.z=fuel?.25:0;item.position.y=1.05+.154*Math.sin(this.clock*3.4+i)
+  })
+  this.oils.forEach((m,i)=>{const o=race.oils[i];m.visible=!!o;if(o){m.position.set(o.x,o.y+.055,o.z);m.rotation.set(Math.atan(o.grade),-o.h,0,'YXZ')}})
+  this.waves.forEach((m,i)=>{
+   let o=race.pulses[i];m.visible=!!o
+   if(!o)return
+   m.position.set(o.x,o.y+.53,o.z);m.rotation.x=pi/2;m.scale.setScalar(.5+o.t*24);m.material.opacity=1-o.t*1.76
+  })
+  for(const c of race.racers){
+   const m=this.models[c.idx]
+   m.root.visible=Math.hypot(c.x-p.x,c.z-p.z)<95
+   if(!m.root.visible)continue
+   m.root.position.set(c.x,0,c.z);m.root.rotation.y=-c.h
+   m.car.position.y=c.y+.009*Math.sin(c.roll*2)*clamp(c.speed/12)
+   m.car.visible=!(c.ghost>0&&Math.sin(this.clock*25)>.64)
+   m.car.rotation.set(c.tilt,0,-Math.atan(c.slope)*Math.sin(c.h-(c.heading??c.h))*(c.ground?1:0))
+   m.halo.visible=c.magnet>0;m.halo.rotation.z=Math.sin(this.clock*6)*.33
+   m.shell.rotation.z=clamp(c.steer*c.speed*.004,-.115,.115)
+   m.aerial.rotation.x=-.095-c.speed*.008+Math.sin(this.clock*28)*c.speed*.002
+   m.aerial.rotation.z=m.shell.rotation.z*2
+   m.shield.visible=c.shield>0;m.flame.visible=c.boost>0
+   m.flame.scale.z=1+Math.random()
+   const surface=track.surf(c.s,c.l)
+   m.shade.position.y=surface.h+.049
+   m.shade.rotation.set(-pi/2+Math.atan(surface.slope),c.h-(c.heading??c.h),0,'YXZ')
+   for(const w of m.wheels)w.rotation.set(-c.roll/w.userData.radius,w.position.z<0?-c.steer*([1,3,5].includes(c.idx)?.185:.41):0,0,'YXZ')
+  }
+  const surface=track.ground(p.s,p.l)
+  const spray=p.ground&&p.alt<.12&&p.speed>5&&(surface==='water'||surface==='sand')
+  if(!spray&&(Math.abs(p.slip)>6.6||p.drift>.42||p.spin)&&p.speed>3&&p.ground&&p.alt<.05&&this.clock-this.lastSkid>.026){
+   this.lastSkid=this.clock
+   for(let i of [-1,1]){
+    let v=this.skids[this.skid++%this.skids.length]
+    v.visible=true;v.material.opacity=.56
+    v.position.set(p.x+Math.cos(p.h)*.78*i-Math.sin(p.h)*.67,p.road+.051-p.slope*.67*Math.cos(p.h-(p.heading??p.h))+p.slope*i*.78*Math.sin((p.heading??p.h)-p.h),p.z+Math.sin(p.h)*.78*i+Math.cos(p.h)*.67)
+    v.rotation.set(-pi/2+Math.atan(p.slope)*Math.cos(p.h-(p.heading??p.h)),-p.h,0,'YXZ')
+   }
+  }
+  for(let m of this.skids)if(m.visible&&(m.material.opacity-=dt*.115)<.02)m.visible=false
+  if(spray||this.hit>.047||p.boost>0||p.drift>.53){
+   for(let i of [-1,1]){
+    const m=this.dust[this.spark++%this.dust.length]
+    m.visible=true;m.material.color.setHex(spray?surface==='water'?0xaeffff:0xffc677:p.boost?0x49faff:this.hit>.047?0xffbd12:0xe8f6ff)
+    m.position.set(p.x+Math.cos(p.h)*.74*i-Math.sin(p.h),p.y+.281,p.z+Math.sin(p.h)*.74*i+Math.cos(p.h))
+    m.material.opacity=spray?.64:.91;m.scale.setScalar(spray?.065+Math.random()*.108:p.drift>.51?.16:.048)
+    m.userData={x:Math.random()*4-2,y:Math.random()*3.9,z:Math.random()*4-2}
+   }
+  }
+  for(const m of this.dust)if(m.visible){
+   m.position.x+=m.userData.x*dt;m.position.z+=m.userData.z*dt
+   m.position.y+=m.userData.y*dt;m.userData.y-=dt*6
+   if((m.material.opacity-=dt*2.35)<0)m.visible=false
+  }
+  if(!p.spin)this.hdg+=delta(p.h-this.hdg)*(1-Math.exp(-dt*10))
+  let h=this.hdg+(look?pi:0),portrait=this.w<this.h
+  const dist=(portrait?8.65:7.76)+(opt.cam?1.69:0)+clamp(p.speed/26)*.35
+  let x=Math.sin(h),z=-Math.cos(h)
+  let cx=p.x-x*dist,cz=p.z-z*dist,q=track.nearest(cx,cz,p.s,true)
+  const limit=track.half(q.s)-.61
+  let lateral=clamp(q.l,-limit,limit)
+  if(track.split(q.s)&&track.split(p.s)&&Math.sign(p.l)*lateral<.64)lateral=.64*Math.sign(p.l)
+  let corr=q.l-lateral
+  cx-=corr*q.rx;cz-=corr*q.rz
+  const along=Math.cos(h-(p.heading??p.h)),reach=5.1
+  const behind=track.base(q.s,lateral),ahead=track.base(p.s+reach*along,p.l)
+  const lift=clamp(p.alt,0,5)
+  // Keep the camera above a launch ramp even after a sideways landing or a respawn.
+  let clear=0
+  for(let i=0;i<4;i++){
+   const f=i*.18
+   const u=track.nearest(mix(cx,p.x,f),mix(cz,p.z,f),p.s,true)
+   const floor=track.surf(u.s,u.l)
+   if(floor.ramp)clear=Math.max(clear,(floor.h+.52-(p.y+.68)*f)/(1-f)-behind)
+  }
+  let cap=Math.min(8.46,3.91+Math.max(0,Math.abs(track.diff(q.s,0))-1.4)*.48)
+  for(const gate of track.zones)cap=Math.min(cap,5.49+Math.max(0,Math.abs(track.diff(q.s,gate.s))-1.6)*.46)
+  const y=behind+Math.min(cap,Math.max(clear,(portrait?4.05:3.66)+(opt.cam?1.43:0)+lift*.74))
+  cam.position.set(cx+(Math.random()-.5)*this.hit,Math.max(behind+1.36,y)+(Math.random()-.5)*this.hit,cz)
+  cam.lookAt(p.x+x*reach,ahead+lift*.71+(portrait?.71:opt.cam?.35:.58),p.z+z*reach)
+  cam.rotateZ(-p.steer*.023*clamp(p.speed/13))
+  this.fov=mix(this.fov,(portrait?76:61)+clamp(p.speed/21)*7+(p.boost?9:0),1-Math.exp(-dt*6))
+  cam.fov=this.fov;cam.aspect=this.w/this.h;cam.updateProjectionMatrix()
+  this.asphalt.uniforms.planeY.value=p.road
+  const reflect=Math.abs(p.slope)<.19&&opt.quality!==2&&!(opt.quality===0&&this.slow)&&!['beach','yard','cabinet','cliff','blocks','roof','garden'].includes(zone.type)
+  this.asphalt.uniforms.reflect.value=reflect?1:0
+  if(reflect){
+   let mir=this.mirror;mir.copy(cam);mir.position.y=2*p.road-cam.position.y
+   cam.getWorldDirection(this.dir??=new T.Vector3())
+   this.dir.y*=-1;mir.lookAt(this.dir.add(mir.position))
+   mir.rotateZ(p.steer*.023*clamp(p.speed/13))
+   this.floor.visible=false;this.r.setRenderTarget(this.ref);this.r.render(this.scene,mir);this.r.setRenderTarget(null);this.floor.visible=true
+  }
+  this.r.render(this.scene,cam)
+  if(dt>0&&opt.quality===0){
+   this.fpsTime+=dt;this.frames++
+   if(this.fpsTime>2.2){
+    if(this.frames/this.fpsTime<38){
+     this.slow=true
+     if(this.scale>.68){this.scale=Math.max(.66,this.scale*.82);this.resolution()}
+    }
+    this.frames=0;this.fpsTime=0
+   }
+  }
+ }
+}
