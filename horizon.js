@@ -43,23 +43,23 @@ function atmosphere(world,night){
  const sky=mesh(world,new T.SphereGeometry(1,32,16),dome)
  sky.frustumCulled=false;sky.renderOrder=5
 }
-function ocean(world,time){
+function ocean(world,time,storm){
  const m=new T.ShaderMaterial({
-  uniforms:{time},vertexShader:`
+  uniforms:{time,night:{value:+!!storm}},vertexShader:`
    varying vec3 p;
    void main(){
     p=(modelMatrix*vec4(position,1.)).xyz;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    }`,
   fragmentShader:`
-   varying vec3 p;uniform float time;
+   varying vec3 p;uniform float time,night;
    void main(){
     float a=sin(p.x*.28+p.z*1.5+sin(p.x*.31-time)+time*1.6);
     float b=sin(p.x*.84-p.z*3.9+time*1.32+sin(.65*p.z+p.x));
     float d=length(cameraPosition-p);
     vec3 col=mix(vec3(.015,.65,.707),vec3(.015,.24,.555),smoothstep(6.,72.,d));
     col+=vec3(.05,.38,.41)*(.15*a+.11*b+1.9*smoothstep(1.78,1.98,a+b))*(1.-smoothstep(32.,130.,d));
-    gl_FragColor=vec4(mix(col,vec3(.6,.84,.91),smoothstep(95.,297.,d)),1.);
+    gl_FragColor=vec4(mix(col,vec3(.6,.84,.91),smoothstep(95.,297.,d))*(1.-night*.88),1.);
     #include <colorspace_fragment>
    }`})
  mesh(world,new T.PlaneGeometry(950,950),m,0,-4.7,0).rotation.x=-pi/2
@@ -142,14 +142,27 @@ function islands(g,rnd){
  }
 }
 export function horizon(world,t,time){
- const night=t.id===1,sea=t.id===2,g=group(world)
+ const night=t.id===1||t.night,sea=t.id===2||t.ship,g=group(world)
  let seed=5832
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
  atmosphere(world,night)
- if(sea){ocean(world,time);islands(g,rnd)}
+ if(sea){ocean(world,time,t.storm);if(!t.ship)islands(g,rnd)}
  else{
   box(g,glow(night?0x191932:0x64a660),0,-9.5,0,680,1,680)
-  if(night)city(g,rnd)
+  if(t.open){
+   for(let i=0;i<42;i++){
+    const b=group(g,0,0,0,tau*i/42)
+    const z=-152-rnd()*22
+    if(t.theme==='west'){
+     const h=22+rnd()*46
+     cyl(b,0xbc603d,0,h*.5-12,z,28,h,8,.54)
+     cyl(b,0xef9e56,0,h-12,z,15,3,8,1.02)
+    }else if(!t.inside||t.theme==='glass'){
+     sphere(b,0x598c70,0,-8,z-32,41,rnd()*40+23,39)
+     for(let j=-1;j<2;j++)sphere(b,j===1?0x619434:0x347541,j*7,4,z+10,8,12+rnd()*11,8)
+    }
+   }
+  }else if(night)city(g,rnd)
   else for(let i=0;i<56;i++){
    const k=group(g,0,0,0,i*tau/56),h=12+25*rnd(),r=146+12*rnd()
    sphere(k,0x548f89,0,-10,-r-39,36,30+44*rnd(),26)

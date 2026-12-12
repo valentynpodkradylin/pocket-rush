@@ -505,8 +505,58 @@ function truck(g,m){
  nose(g,-1.509,.657,1.159,0)
  box(g,black,0,.397,-1.526,1.28,.119,.168)
 }
+function specials(g,spec,m){
+ const van=spec.name==='RELAY',compact=spec.name==='MINT'
+ const color=pbr(spec.color,.22,.31),strip=pbr(spec.accent,.3,.15)
+ const f=compact?-1.16:van?-1.37:-1.6,b=compact?1.16:1.43
+ const a=compact?.688:van?.853:.946
+ const z=compact?.72:van?.875:.923
+ const H=van?.74:compact?.66:.64
+ shell(g,color,[[f,.6,.2,.41,.51],[f+.09,.698,.147,H-.06,H],[-a,.74,.144,H,H+.04],[-a+.37,.704,.129,H-.04,H],[.16,.701,.126,H-.054,H],[z,.75,.138,H,H+.04],[b-.12,.71,.156,H-.02,H],[b,.639,.161,H-.097,H-.044]],[[-a,.337,.293],[z,.358,.311]])
+ if(van){
+  box(g,strip,0,.998,.18,1.42,.842,2.41,.145)
+  box(g,color,0,1.411,.16,1.43,.124,2.45,.059)
+  box(g,glass,0,1.069,-.998,1.215,.493,.161,.068).rotation.x=.18
+  for(let i of sides){
+   box(g,glass,.326*i,1.048,1.38,.543,.462,.049,.024)
+   box(g,glass,.712*i,1.055,-.568,.038,.459,.655,.016)
+   box(g,color,.715*i,.844,.542,.026,.156,1.66)
+   panel(g,m.logo,.72*i,1.077,.57,1.31,.318,i*pi/2)
+   box(g,carbon,.552*i,1.532,.224,.046,.105,1.76)
+  }
+  for(let j of [-1,1])box(g,alloy,0,1.614,.514*j+.2,1.24,.063,.061)
+  box(g,color,0,1.75,.13,.86,.25,1.51,.099)
+ }else{
+  if(compact){
+   canopy(g,strip,carbon,.625,.633,-.774,1.114,-.306,.859,1.241,.508,m.banner)
+   box(g,strip,0,1.254,.864,1.19,.071,.22,.032)
+   g.scale.x=.95
+  }else{
+   canopy(g,color,carbon,.606,.63,-.445,1.142,-.057,.54,1.012,.462,m.banner)
+   for(let i of sides){
+    box(g,strip,.19*i,.676,-.993,.22,.02,1.02)
+    box(g,strip,.19*i,1.065,.237,.22,.018,.594)
+    cyl(g,steel,.66*i,.138,.039,.066,.94,10).rotation.x=pi/2
+   }
+   box(g,carbon,0,.716,-.847,.484,.104,.48,.036)
+   box(g,alloy,0,.715,-1.09,.394,.054,.02)
+   wing(g,carbon,m.logo,1.293,.773,1.46,.174,.14)
+  }
+ }
+ for(let i of sides){
+  box(g,carbon,.728*i,.788,-.424,.167,.082,.106,.024)
+  box(g,strip,.704*i,.373,0,.048,.085,compact?.593:1.093)
+  panel(g,m.number,.726*i,.468,0,.32,.162,i*pi/2)
+ }
+ nose(g,f-.003,.389,1.238,1)
+ tail(g,b,.445,1.27,compact?1:0)
+ for(let end of [f,b])box(g,van?steel:carbon,0,.201,end,1.397,.149,.164,.057)
+ muffler(g,b,.128,.43)
+}
 export function vehicle(spec){
- const id=names.indexOf(spec.name),cfg=configurations[id]
+ const special=names.indexOf(spec.name)<0
+ const compact=spec.name==='MINT'
+ const id=special?(spec.name==='MANGO'?3:1):names.indexOf(spec.name),cfg=configurations[id]
  const root=group(),car=group(root),g=group(car),wheels=[]
  g.userData.color=trims[id]
  const m={skin:film(id,spec),body:pbr(trims[id],.235,.294),number:plate('PR • '+spec.num,'#f6f2dc','#131520','Exo',2.36),
@@ -514,18 +564,21 @@ export function vehicle(spec){
  cfg.axles.forEach((z,k)=>{
   for(let i of sides){
    const w=tyre(id,k>0,i)
-   car.add(w);w.position.set(cfg.track*i,w.userData.radius,z);wheels.push(w)
+   car.add(w);w.position.set(cfg.track*i,w.userData.radius,compact?z*.811:z);wheels.push(w)
   }
  })
  const narrow=id===0||id===4
- box(g,carbon,0,id===2?.541:id===5?.457:.21,0,narrow?.572:id===2?.93:1.058,id===2?.27:.162,narrow?1.939:2.517,.053)
- gear(g,id,m.body)
+ box(g,carbon,0,id===2?.541:id===5?.457:.21,0,narrow?.572:id===2?.93:1.058,id===2?.27:.162,narrow||compact?1.939:2.517,.053)
+ gear(compact?group(g):g,id,m.body)
+ if(compact)g.children.at(-1).scale.z=.811
  if(narrow)buggy(g,m,id===4)
- if(id===1||id===3)coupe(g,m,id===3)
+ if(special)specials(g,spec,m)
+ else if(id===1||id===3)coupe(g,m,id===3)
  if(id===2)pickup(g,m)
  if(id===5)truck(g,m)
  batch(g)
  const aerial=group(car,id===4?-.287:.283,[.55,.658,1.013,.635,.541,1.302][id],id===5?-.374:.586)
+ if(special)aerial.position.set(.322,spec.name==='RELAY'?1.42:compact?1.196:.967,spec.name==='RELAY'?-.923:.487)
  const L=[1.225,.96,1.014,1.129,1.272,.796][id]
  cyl(aerial,black,0,.063,0,.036,.129,8)
  tube(aerial,rubber,[[0,.037,0],[.012,L*.42,.016],[.039,L,.135]],.009,12)

@@ -6,6 +6,7 @@ import {group,cyl,ring,box,flat,blob,batch,panel,label,sphere,paint} from './mod
 import {store} from './store.js'
 import {playspace} from './playspace.js'
 import {horizon} from './horizon.js'
+import {park,collectibles} from './park-view.js'
 const pi=Math.PI
 function battery(){
  const g=group()
@@ -81,15 +82,21 @@ export class View{
     const textures=new Set(),mats=new Set(),geos=new Set()
     this.world.traverse(o=>{if(o.isMesh){geos.add(o.geometry);mats.add(o.material);if(o.material.map)textures.add(o.material.map)}})
     geos.forEach(g=>g.dispose())
-    mats.forEach(m=>{if(m!==this.asphalt)m.dispose()})
+    mats.forEach(m=>{
+     if(m===this.asphalt)return
+     for(const key of ['map','mask'])m.uniforms?.[key]?.value.dispose()
+     m.dispose()
+    })
     textures.forEach(m=>m.dispose())
    }
    this.world=group(this.scene)
    horizon(this.world,track,this.asphalt.uniforms.time)
-   this.floor=makeRoad(this.world,track,this.asphalt)
+   this.park=track.open?park(this.world,track,img,this.asphalt):null
+   this.stars=collectibles(this.world,track)
+   this.floor=this.park?.floor||makeRoad(this.world,track,this.asphalt)
    this.fans=playspace(this.world,track)
-   this.sections=store(this.world,img,track)
-   for(let chunk of this.sections)Object.assign(chunk,track.at(chunk.s))
+   this.sections=this.park?.sections||store(this.world,img,track)
+   if(!this.park)for(let chunk of this.sections)Object.assign(chunk,track.at(chunk.s))
    this.scene.background.setHex(track.sky)
    this.scene.fog.color.setHex(track.fog)
    this.asphalt.uniforms.fogCol.value.setHex(track.fog)
@@ -128,14 +135,14 @@ export class View{
   model.root.position.set(0,0,0)
   model.root.rotation.y=angle
   model.car.position.y=0;model.car.rotation.set(0,0,0)
-  model.shell.rotation.set(0,0,0);model.car.visible=true
+  model.shell.rotation.set(0,0,0);model.shell.position.y=0;model.car.visible=true
   model.halo.visible=model.shield.visible=model.flame.visible=false
   model.shade.rotation.set(-pi/2,0,0)
   model.aerial.rotation.set(-.1,0,0)
   model.shade.position.y=.01
-  model.wheels.forEach(w=>w.rotation.set(0,0,0))
+  model.wheels.forEach(w=>{w.rotation.set(0,0,0);w.position.y=w.userData.radius})
   cam.position.set(2.9,1.76,-3.3);cam.lookAt(0,idx===2||idx===5?.79:.662,0)
-  cam.fov=idx===2||idx===5?45:41;cam.aspect=1.7;cam.updateProjectionMatrix()
+  cam.fov=idx===2||idx===5||idx===8?47:41;cam.aspect=1.7;cam.updateProjectionMatrix()
   this.r.render(this.showroom,cam)
  }
  effect(type){
@@ -143,7 +150,7 @@ export class View{
  }
  render(race,dt,opt,look=false){
   const p=race.player,cam=this.camera,track=race.track
-  const range=opt.quality===2||opt.quality===0&&this.slow?76:126
+  const range=track.open?175:opt.quality===2||opt.quality===0&&this.slow?76:126
   for(const chunk of this.sections)chunk.g.visible=(p.x-chunk.x)**2+(p.z-chunk.z)**2<range*range
   let zone=track.zone(p.s)
   if(this.zone!==zone){
@@ -155,17 +162,26 @@ export class View{
    this.density=special[zone.type]?.016:track.id===1?.0052:.0066
   }
   this.clock+=dt;this.hit*=Math.exp(-dt*8)
+  this.park?.animate(race,this.clock)
+  this.stars(race,this.clock)
+  const flash=track.storm&&!opt.calm?Math.max(0,1-(race.time%13.7)*2.6):0
+  this.scene.children[1].intensity=track.night?.49+flash*1.52:2.16
+  this.scene.children[2].intensity=track.night?.72:1.23
+  if(track.night){
+   this.hemi.color.setHex(track.storm?0x9fc9ed:0x818cff)
+   this.hemi.intensity=.84+flash*.66
+  }
   this.asphalt.uniforms.time.value=this.clock
   this.scene.fog.density=mix(this.scene.fog.density,this.density,1-Math.exp(-dt*7))
   this.asphalt.uniforms.fogDensity.value=this.scene.fog.density
   for(const f of this.fans){
-   f.root.visible=Math.abs(track.diff(f.v.s,p.s))<94
+   f.root.visible=track.open||Math.abs(track.diff(f.v.s,p.s))<94
    if(f.root.visible)f.animate(this.clock)
   }
   this.picks.forEach(({root,item,fuel},i)=>{
    const b=fuel?race.cells[i-race.boxes.length]:race.boxes[i]
    const depth=(b.x-p.x)*Math.sin(this.hdg)-(b.z-p.z)*Math.cos(this.hdg)
-   root.visible=b.cool===0&&Math.abs(track.diff(b.s,p.s))<77&&(look?-depth:depth)>-.67
+   root.visible=b.cool===0&&(track.open?Math.hypot(p.x-b.x,p.z-b.z)<77:Math.abs(track.diff(b.s,p.s))<77)&&(look?-depth:depth)>-.67
    if(!root.visible)return
    item.rotation.y=this.clock*1.9+i*.51;item.rotation.z=fuel?.25:0;item.position.y=1.05+.154*Math.sin(this.clock*3.4+i)
   })
@@ -180,22 +196,28 @@ export class View{
    m.root.visible=Math.hypot(c.x-p.x,c.z-p.z)<95
    if(!m.root.visible)continue
    m.root.position.set(c.x,0,c.z);m.root.rotation.y=-c.h
-   m.car.position.y=c.y+.009*Math.sin(c.roll*2)*clamp(c.speed/12)
+   m.car.position.y=c.y+.009*Math.sin(c.roll*2)*clamp(c.speed/12)+Math.abs(Math.sin(c.twist))*.61+Math.abs(c.tip||0)*.76
    m.car.visible=!(c.ghost>0&&Math.sin(this.clock*25)>.64)
-   m.car.rotation.set(c.tilt,0,-Math.atan(c.slope)*Math.sin(c.h-(c.heading??c.h))*(c.ground?1:0))
+   const camber=track.open?-Math.atan(track.contact(c.x,c.z,c.h+pi/2).tilt):-Math.atan(c.slope)*Math.sin(c.h-(c.heading??c.h))
+   m.car.rotation.set(c.tilt,0,c.twist+(c.tip||0)+camber*(c.ground?1:0))
    m.halo.visible=c.magnet>0;m.halo.rotation.z=Math.sin(this.clock*6)*.33
-   m.shell.rotation.z=clamp(c.steer*c.speed*.004,-.115,.115)
+   m.shell.rotation.z=c.bank;m.shell.position.y=c.compression;m.shell.rotation.x=c.load
    m.aerial.rotation.x=-.095-c.speed*.008+Math.sin(this.clock*28)*c.speed*.002
    m.aerial.rotation.z=m.shell.rotation.z*2
    m.shield.visible=c.shield>0;m.flame.visible=c.boost>0
    m.flame.scale.z=1+Math.random()
-   const surface=track.surf(c.s,c.l)
+   const surface=track.open?track.contact(c.x,c.z,c.h):track.surf(c.s,c.l)
    m.shade.position.y=surface.h+.049
-   m.shade.rotation.set(-pi/2+Math.atan(surface.slope),c.h-(c.heading??c.h),0,'YXZ')
-   for(const w of m.wheels)w.rotation.set(-c.roll/w.userData.radius,w.position.z<0?-c.steer*([1,3,5].includes(c.idx)?.185:.41):0,0,'YXZ')
+   m.shade.rotation.set(-pi/2+Math.atan(surface.slope),track.open?0:c.h-(c.heading??c.h),0,'YXZ')
+   m.wheels.forEach((w,i)=>{
+    const front=w.position.z<0,drive=c.spec.drive
+    const powered=drive==='FWD'?front:drive==='RWD'?!front:true
+    w.position.y=w.userData.radius+c.suspension[i].z
+    w.rotation.set(-(c.roll+(powered?c.axle:0))/w.userData.radius,front?-c.steer*([0,2,4].includes(c.idx)?.41:.185):0,0,'YXZ')
+   })
   }
-  const surface=track.ground(p.s,p.l)
-  const spray=p.ground&&p.alt<.12&&p.speed>5&&(surface==='water'||surface==='sand')
+  const surface=p.surface||track.ground(p.s,p.l)
+  const spray=p.ground&&p.alt<.12&&p.speed>5&&['water','sand','wet','dirt','gravel'].includes(surface)
   if(!spray&&(Math.abs(p.slip)>6.6||p.drift>.42||p.spin)&&p.speed>3&&p.ground&&p.alt<.05&&this.clock-this.lastSkid>.026){
    this.lastSkid=this.clock
    for(let i of [-1,1]){
@@ -209,7 +231,7 @@ export class View{
   if(spray||this.hit>.047||p.boost>0||p.drift>.53){
    for(let i of [-1,1]){
     const m=this.dust[this.spark++%this.dust.length]
-    m.visible=true;m.material.color.setHex(spray?surface==='water'?0xaeffff:0xffc677:p.boost?0x49faff:this.hit>.047?0xffbd12:0xe8f6ff)
+    m.visible=true;m.material.color.setHex(spray?surface==='water'||surface==='wet'?0xaeffff:0xffc677:p.boost?0x49faff:this.hit>.047?0xffbd12:0xe8f6ff)
     m.position.set(p.x+Math.cos(p.h)*.74*i-Math.sin(p.h),p.y+.281,p.z+Math.sin(p.h)*.74*i+Math.cos(p.h))
     m.material.opacity=spray?.64:.91;m.scale.setScalar(spray?.065+Math.random()*.108:p.drift>.51?.16:.048)
     m.userData={x:Math.random()*4-2,y:Math.random()*3.9,z:Math.random()*4-2}
@@ -222,35 +244,59 @@ export class View{
   }
   if(!p.spin)this.hdg+=delta(p.h-this.hdg)*(1-Math.exp(-dt*10))
   let h=this.hdg+(look?pi:0),portrait=this.w<this.h
-  const dist=(portrait?8.65:7.76)+(opt.cam?1.69:0)+clamp(p.speed/26)*.35
+  const dist=(portrait?8.65:7.76)+(opt.cam?1.69:0)+clamp(p.speed/26)*.83
   let x=Math.sin(h),z=-Math.cos(h)
   let cx=p.x-x*dist,cz=p.z-z*dist,q=track.nearest(cx,cz,p.s,true)
   const limit=track.half(q.s)-.61
   let lateral=clamp(q.l,-limit,limit)
   if(track.split(q.s)&&track.split(p.s)&&Math.sign(p.l)*lateral<.64)lateral=.64*Math.sign(p.l)
-  let corr=q.l-lateral
+  let corr=track.open?0:q.l-lateral
   cx-=corr*q.rx;cz-=corr*q.rz
+  if(track.open){
+   // Pull the chase camera in before a wall goes between the player and the lens.
+   let wanted=dist
+   for(let d=1.65;d<dist;d+=.47){
+    const X=p.x-x*d,Z=p.z-z*d
+    if(Math.abs(X)>track.bounds.x-.8||Math.abs(Z)>track.bounds.z-.8||
+     track.solids.some(o=>o.h>2&&Math.abs(X-o.x)<o.w/2+.73&&Math.abs(Z-o.z)<o.d/2+.73)){
+     wanted=Math.max(1.6,d-.6);break
+    }
+   }
+   this.gap=Math.min(wanted,(this.gap??dist)+dt*18)
+   cx=p.x-x*this.gap;cz=p.z-z*this.gap
+  }
   const along=Math.cos(h-(p.heading??p.h)),reach=5.1
-  const behind=track.base(q.s,lateral),ahead=track.base(p.s+reach*along,p.l)
-  const lift=clamp(p.alt,0,5)
+  const behind=track.open?track.terrain(cx,cz):track.base(q.s,lateral)
+  const ahead=track.open?track.terrain(p.x+x*reach,p.z+z*reach):track.base(p.s+reach*along,p.l)
+  const lift=clamp(p.alt,0,track.arena?11:5)
   // Keep the camera above a launch ramp even after a sideways landing or a respawn.
   let clear=0
   for(let i=0;i<4;i++){
    const f=i*.18
    const u=track.nearest(mix(cx,p.x,f),mix(cz,p.z,f),p.s,true)
-   const floor=track.surf(u.s,u.l)
+   const floor=track.open?track.contact(mix(cx,p.x,f),mix(cz,p.z,f)):track.surf(u.s,u.l)
+   if(floor.ramp)clear=Math.max(clear,(floor.h+.52-(p.y+.68)*f)/(1-f)-behind)
+  }
+  if(track.open)for(let i=4;i<10;i++){
+   const f=i*.077+.24
+   const floor=track.contact(mix(cx,p.x,f),mix(cz,p.z,f))
    if(floor.ramp)clear=Math.max(clear,(floor.h+.52-(p.y+.68)*f)/(1-f)-behind)
   }
   let cap=Math.min(8.46,3.91+Math.max(0,Math.abs(track.diff(q.s,0))-1.4)*.48)
   for(const gate of track.zones)cap=Math.min(cap,5.49+Math.max(0,Math.abs(track.diff(q.s,gate.s))-1.6)*.46)
-  const y=behind+Math.min(cap,Math.max(clear,(portrait?4.05:3.66)+(opt.cam?1.43:0)+lift*.74))
+  if(track.open){
+   cap=track.arena?16:Math.min(9.5,3.86+Math.max(0,Math.abs(track.diff(q.s,0))-1.5)*.46)
+   if(track.theme==='suburb'&&Math.abs(cx+54)<20)cap=Math.min(cap,3.53+Math.max(0,Math.abs(cz+35)-10)*.4)
+  }
+  const y=behind+Math.min(cap,Math.max(clear,(portrait?4.05:track.open?3.14:3.66)+(opt.cam?1.43:0)+lift*.74))
   cam.position.set(cx+(Math.random()-.5)*this.hit,Math.max(behind+1.36,y)+(Math.random()-.5)*this.hit,cz)
-  cam.lookAt(p.x+x*reach,ahead+lift*.71+(portrait?.71:opt.cam?.35:.58),p.z+z*reach)
+  const aim=track.open?reach*clamp((this.gap-1.4)/5):reach
+  cam.lookAt(p.x+x*aim,mix(p.road,ahead,aim/reach)+lift*.71+(portrait?.71:opt.cam?.35:.58),p.z+z*aim)
   cam.rotateZ(-p.steer*.023*clamp(p.speed/13))
   this.fov=mix(this.fov,(portrait?76:61)+clamp(p.speed/21)*7+(p.boost?9:0),1-Math.exp(-dt*6))
   cam.fov=this.fov;cam.aspect=this.w/this.h;cam.updateProjectionMatrix()
   this.asphalt.uniforms.planeY.value=p.road
-  const reflect=Math.abs(p.slope)<.19&&opt.quality!==2&&!(opt.quality===0&&this.slow)&&!['beach','yard','cabinet','cliff','blocks','roof','garden'].includes(zone.type)
+  const reflect=Math.abs(p.slope)<.19&&opt.quality!==2&&!(opt.quality===0&&this.slow)&&!['beach','yard','cabinet','cliff','blocks','roof','garden'].includes(zone.type)&&(!track.open||['wet','cosmos','ice','marble','water','tile','teak','wood'].includes(surface))
   this.asphalt.uniforms.reflect.value=reflect?1:0
   if(reflect){
    let mir=this.mirror;mir.copy(cam);mir.position.y=2*p.road-cam.position.y

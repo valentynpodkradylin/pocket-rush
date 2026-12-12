@@ -122,7 +122,7 @@ function blocks(g,t){
 }
 function fan(world,t,v){
  const root=group(world,v.x,v.y+.088,v.z,v.h),r=v.r
- root.rotation.order='YXZ';root.rotation.x=Math.atan(t.grade(v.s))
+ root.rotation.order='YXZ';root.rotation.x=Math.atan(t.open?t.contact(v.x,v.z,v.h).tilt:t.grade(v.s))
  const base=group(root),blades=group(root),air=[]
  const bright=flat(0x77ffff)
  cyl(base,0x141b35,0,0,0,r+.19,.16,40)

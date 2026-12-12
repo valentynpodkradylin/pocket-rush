@@ -1,4 +1,5 @@
 import {group,box,cyl,panel,sphere,ring,flat,paint} from './model.js'
+export {coast as waterfront}
 const pi=Math.PI,white=0xf9feff,black=0x121631,red=0xfb4032,sun=0xffc328,cyan=flat(0x4ff8ff),pink=flat(0xff438f),warm=flat(0xffef99)
 const neon=[cyan,pink,warm]
 function light(g,x,z,night){

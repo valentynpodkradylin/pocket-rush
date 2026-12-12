@@ -1,4 +1,5 @@
 import {city,coast} from './districts.js'
+export {brick,rocket,tree,castle,artKit,shop,bridge,balloons,bear,flagline}
 import * as T from 'three'
 import {delta,clamp} from './courses.js'
 import {indoors} from './road.js'

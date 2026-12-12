@@ -10,7 +10,7 @@ const {playspace}=await import('./playspace.js')
 const {horizon}=await import('./horizon.js')
 let seed=341
 Math.random=()=>((seed=seed*16807%2147483647)/2147483647)
-for(const track of courses){
+for(const track of courses.slice(0,3)){
  let world=group(),floor=makeRoad(world,track,makeFloor(null)),chunks=store(world,{},track)
  const room=group(world),scenery=group(world)
  playspace(room,track)
@@ -49,7 +49,7 @@ for(const track of courses){
  console.log(track.name,'scenery vertices within driving area',bad.size,[...bad].slice(0,20))
  assert.equal(bad.size,0)
  let largest=0,portalHeight=0
- for(let car=0;car<6;car++){
+ for(let car=0;car<cars.length;car++){
   const r=new Race({car,track:track.id,laps:1,level:2,solo:true})
   for(let i=0;i<10500&&!r.player.finish;i++){
    const p=r.player

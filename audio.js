@@ -41,6 +41,9 @@ export class Sound{
   sample('ride',.64,(t,h)=>h*.28*exp(-t*5.5))
   sample('bonk',.28,(t,h,n,l)=>l*1.7*exp(-t*16)+.5*sin(340*t)*exp(-t*31))
   sample('air',.79,(t,h,n,l)=>l*.86*exp(-t*3))
+  sample('sea',2.56,(t,h,n,l)=>(l*.5+n*.05)*(.5+.43*sin(t*TAU/2.56))*(1-exp(-t*9)))
+  sample('rain',2.56,(t,h,n,l)=>(l*.42+n*.16)*min(1,t*12))
+  sample('rumble',2.2,(t,h,n,l)=>Math.tanh((l+sin(231*t+.25*sin(t*73))*.54)*1.2)*exp(-t*1.64))
   sample('skid',.86,(t,h,n,l)=>.14*n+.22*l+.084*sin(6100*t+4*sin(190*t)))
   this.skid=c.createBufferSource();this.skid.buffer=this.kit.skid;this.skid.loop=true
   this.scrape=c.createGain();this.scrape.gain.value=0;this.skid.connect(this.scrape).connect(this.sfx);this.skid.start()
@@ -78,7 +81,10 @@ export class Sound{
  tick(){
   const c=this.ctx
   if(c.state!=='running')return
-  let step=15/(this.mode==='race'?148:130)
+  const mode=this.mode==='race'?this.opt.track:-1
+  const house=[2,4,8,11].includes(mode),fast=[1,6,9,12].includes(mode)
+  const shift=mode<0?0:[0,-3,2,5,3,-2,0,3,7,5,-5,2,-4,1][mode]
+  let step=15/(mode<0?130:house?130:fast?166:148)
   if(this.next<c.currentTime-.05)this.next=c.currentTime+.014
   while(this.next<c.currentTime+.24){
    const k=this.beat%16,bar=Math.floor(this.beat/16)%32
@@ -86,9 +92,9 @@ export class Sound{
    this.next+=step;this.beat++
    if(!this.opt.sound||!this.opt.music)continue
    const section=Math.floor(bar/8),part=bar%8,breakdown=section===2&&part<4
-   const root=[38,38,34,34,41,41,36,36][part],third=[3,3,4,4,4,4,4,4][part]
+   const root=[38,38,34,34,41,41,36,36][part]+shift,third=[3,3,4,4,4,4,4,4][part]
    if(!breakdown){
-    if([0,6,10].includes(k)||(part%2&&k===3)||(!(part%2)&&k===14))this.play('kick',t,.66,k===0?1:.98)
+    if(house?k%4===0:fast?[0,10,14].includes(k):[0,6,10].includes(k)||(part%2&&k===3)||(!(part%2)&&k===14))this.play('kick',t,.66,k===0?1:.98)
     if(k===4||k===12){
      this.play('snare',t,.62);this.play('clap',t+.012,.31,.94)
     }
@@ -123,7 +129,7 @@ export class Sound{
      [74,0,0,0,72,0,0,0,69,0,0,0,72,0,73,0]
     ][part][k]
     if(notes){
-     let hz=Hz(notes-(breakdown?12:0)),d=step*(k%4===0?4.4:2.68)
+     let hz=Hz(notes+shift-(breakdown?12:0)),d=step*(k%4===0?4.4:2.68)
      this.tone('triangle',hz,t,d,.103,null,0,true)
      this.tone('square',hz*1.006,t,d,.051,null,3100,true)
     }
@@ -131,12 +137,41 @@ export class Sound{
    if((section===3||breakdown)&&k%2===0)this.tone('sine',Hz(root+36+[0,7,third,7,12,7,third,14][k/2]),t,.224,.059,null,0,true)
   }
  }
- drive(p){
+ key(n){
+  if(!this.ctx)return
+  const note=Hz([60,62,64,65,67,69,71,72,74,76,77,79,81][n]||72)
+  this.tone('triangle',note,this.ctx.currentTime,.44,.26,0,0,false,true)
+  this.tone('sine',note*2,this.ctx.currentTime,.27,.13,0,0,false,true)
+ }
+ ambience(r,now){
+  if(!r||!this.opt.sound)return
+  const t=r.track,p=r.player,k=t.theme,zone=t.zone(p.s).type
+  if(this.race!==r){this.race=r;this.ambientAt=0;this.chimeAt=0;this.thunderAt=1.1}
+  if(k==='storm'&&r.time>=this.thunderAt){this.thunderAt+=13.7;this.play('rumble',now,.45,.32,true)}
+  if(now>=this.ambientAt){
+   this.ambientAt=now+1.94
+   if(t.ship||t.id===2||k==='glass')this.play(t.storm?'rain':'sea',now,t.storm?.53:.35,1,true)
+   if(k==='shop'||['stock','market','metro','parking'].includes(zone))this.tone('triangle',71,now,2.35,.086,74,0,false,true,.24)
+   if(k==='west')this.play('sea',now,.31,.61,true)
+   if(k==='gallery'||k==='orbit')this.tone('sine',k==='orbit'?166:220,now,2.42,.043,167,0,false,true,.39)
+  }
+  if(now<this.chimeAt)return
+  this.chimeAt=now+3.4+Math.random()*2.26
+  if(['suburb','home','glass'].includes(k)||zone==='garden'){
+   for(let i=0;i<3;i++)this.tone('sine',1600+i*240,now+i*.15,.13,.064,3100-i*185,0,false,true)
+  }else if(k==='play'){
+   for(let i of [0,1])this.tone('triangle',705,now+i*.48,.44,.084,984,0,false,true)
+  }else if(k==='west'){
+   for(let f of [566,883,1138])this.tone('sine',f,now,1.7,.039,f*.993,0,false,true)
+  }else if(t.ship)this.tone('sine',95,now,1.54,.089,86,0,false,true,.25)
+ }
+ drive(p,r){
   if(!this.ctx)return
   const now=this.ctx.currentTime
   this.motor.gain.setTargetAtTime(p?.speed>.3?.025+Math.min(.034,p.speed*.0014):0,now,.052)
   this.scrape.gain.setTargetAtTime(p?.ground&&p.speed>4&&(p.drift>.25||Math.abs(p.slip)>6)?.34:0,now,.075)
   if(!p)return
+  this.ambience(r,now)
   let hz=72+p.speed*12.4+(p.ground?0:74)+Math.max(0,p.gas)*26
   this.engine.frequency.setTargetAtTime(hz,now,.074);this.whine.frequency.setTargetAtTime(hz*2.57,now,.057)
  }
@@ -145,6 +180,8 @@ export class Sound{
   let t=this.ctx.currentTime
   const chirp=(hz,end,dur,gain= .19,delay=0,type='sine')=>this.tone(type,hz,t+delay,dur,gain,end,0,false,true)
   if(kind==='click'){chirp(740,470,.085,.116);this.play('hat',t,.06,1.3,true)}
+  if(kind==='bump')this.play('bonk',t,.83,1.37,true)
+  if(kind==='star'||kind==='trick')for(let [i,f] of [584,740,880,1174].entries())chirp(f,f,.34,.181,i*.083)
   if(kind==='count'||kind==='go')chirp(kind==='go'?1047:523,0,kind==='go'?.54:.18,.275,0,'triangle')
   if(kind==='jump')chirp(220,1100,.34,.21,0,'triangle')
   if(kind==='wind'){this.play('air',t,1.1,.58,true);chirp(122,604,.58,.17,0,'triangle')}

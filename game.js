@@ -3,10 +3,14 @@ import {Race,cars,items,clamp,courses} from './sim.js'
 import {Sound} from './audio.js'
 import {icon} from './icons.js'
 import {$,clock,menu,route,laps,title,minimap,power} from './menus.js'
-let opt={track:0,sound:true,music:68,fx:71,car:0,cam:0,level:1,laps:3,solo:false,quality:0},books={}
+let opt={track:3,sound:true,music:68,fx:71,car:0,cam:0,level:1,laps:3,solo:false,free:false,quality:0,calm:false},books={}
 let persistent=true
 try{Object.assign(opt,JSON.parse(localStorage.getItem('pr.options')));books=JSON.parse(localStorage.getItem('pr.times'))||{}}catch{persistent=false}
 if(!courses[opt.track])opt.track=0
+if(!cars[opt.car])opt.car=0
+const free=()=>opt.free||courses[opt.track].arena
+const found=()=>books['stars-'+opt.track]||0
+const amount=()=>found().toString(2).split('1').length-1
 function save(){
  try{localStorage.setItem('pr.options',JSON.stringify(opt));localStorage.setItem('pr.times',JSON.stringify(books))}catch{persistent=false}
 }
@@ -20,7 +24,7 @@ function refresh(){
  $('mapname').textContent=t.name
  const shape=document.querySelector('.track .route')
  shape.innerHTML=route(opt.track);shape.style.stroke=t.color
- $('desc').textContent=laps(opt.laps)+' • '+title(opt)+' • '+Math.round(t.distance)+' м'
+ $('desc').textContent=free()?'Прогулка • '+amount()+' / 5 ★':laps(opt.laps)+' • '+title(opt)+' • '+Math.round(t.distance)+' м'
 }
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
 if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)document.querySelector('[data-go="full"]').hidden=true
@@ -57,10 +61,14 @@ function back(){
  else home()
 }
 function update(k,dir=1){
- if(k==='sound'||k==='solo')opt[k]=!opt[k]
+ if(k==='sound'||k==='solo'||k==='calm')opt[k]=!opt[k]
+ else if(k==='event'){
+  const v=((opt.free?2:opt.solo?1:0)+dir+3)%3
+  opt.free=v===2;opt.solo=v===1
+ }
  else if(k==='laps')opt.laps=[1,3,5][([1,3,5].indexOf(opt.laps)+dir+3)%3]
  else{
-  let n={track:courses.length,car:6,cam:2,level:3,quality:3}[k]
+  let n={track:courses.length,car:cars.length,cam:2,level:3,quality:3}[k]
   opt[k]=(opt[k]+n+dir)%n
  }
  sound.volume();refresh();save()
@@ -81,6 +89,12 @@ function fx(type,c){
  if(type==='spin')notice('Занос!')
  if(type==='jump')notice('Суперпрыжок!',.75)
  if(type==='wind')notice('Воздушный поток!',.83)
+ if(type==='note')sound.key(c.note)
+ if(type==='trick')notice('Бочка! +20 нитро',1.16)
+ if(type==='star'){
+  books['stars-'+opt.track]=race.stars.reduce((a,s)=>a|(s.found?1<<s.i:0),0)
+  save();notice(amount()===5?'Все звёзды собраны!':'Звезда! '+amount()+' / 5',1.5)
+ }
  if(type==='magnet')notice('Магнит!',.75)
  if(type==='charge')notice('Заряд нитро',.74)
  if(type==='pick')notice(items[c.item]+'!',.84)
@@ -95,8 +109,10 @@ async function start(){
   await Promise.all([atlas.decode(),document.fonts.load('18px Exo'),new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))])
   if(!view)view=new View(gl)
   gl.className='';document.body.appendChild(gl)
-  race=new Race(opt,fx);view.setup(race,atlas)
-  countdown=3.2;lastCount=4;accum=hudTime=toastTime=0;itemLast=''
+  race=new Race({...opt,found:found()},fx);view.setup(race,atlas)
+  countdown=race.free?-1:3.2;lastCount=4;accum=hudTime=toastTime=0;itemLast=''
+  hud.classList.toggle('roam',race.free)
+  $('lap').querySelector('small').textContent=race.free?'ЗВЁЗДЫ':'КРУГ'
   $('menu').hidden=$('art').hidden=true;gl.hidden=hud.hidden=false;hud.inert=false
   $('pos').textContent=opt.solo?'1':'6';$('total').textContent=opt.solo?'/ 1':'/ 6'
   $('loading').hidden=true;mode='race';sound.set('race')
@@ -129,6 +145,7 @@ function handle(e){
  if(go==='change'){update(key,+dir);popup(mode);return}
  if(go==='circuit'){opt.track=+id;save();refresh();popup(mode);return}
  if(go==='paint'){opt.car=+id;save();popup(mode);return}
+ if(go==='again'){books['stars-'+opt.track]=0;save();start();return}
  if(go==='sound'){update('sound');sound.effect('click');return}
  const act={back,home,start,full,pause,resume,use,nitro,reset}
  act[go]?.()
@@ -138,7 +155,10 @@ document.addEventListener('input',e=>{
  const k=e.target.dataset.setting
  if(k){opt[k]=+e.target.value;opt.sound=true;sound.volume();refresh();save()}
 })
-document.addEventListener('change',e=>{if(e.target.dataset.setting)popup(mode)})
+document.addEventListener('change',e=>{
+ if(e.target.id==='destination'){opt.track=Number(e.target.value);save();refresh();popup(mode)}
+ if(e.target.dataset.setting)popup(mode)
+})
 document.addEventListener('pointerdown',e=>{
  sound.start()
  if(mode==='garage'&&e.target===gl){grab=e.clientX;gl.setPointerCapture(e.pointerId)}
@@ -165,7 +185,7 @@ window.addEventListener('keydown',e=>{
  let k=e.code
  if(k==='Tab')return
  sound.start()
- if(e.target.type==='range'&&k.startsWith('Arrow'))return
+ if(e.target.tagName==='SELECT'||e.target.type==='range'&&k.startsWith('Arrow'))return
  if((k==='Enter'||k==='Space')&&e.target.closest?.('button')&&mode!=='race')return
  if(['Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Enter'].includes(k))e.preventDefault()
  if(e.repeat)return
@@ -199,21 +219,27 @@ function drawHud(dt){
  const p=race.player
  let n=Math.ceil(countdown)
  if(n!==lastCount&&n>=0&&n<=3){sound.effect(n?'count':'go');lastCount=n}
- $('mid').textContent=countdown>0?Math.min(3,n):race.time<.72?'СТАРТ!':''
+ $('mid').textContent=race.free?'':countdown>0?Math.min(3,n):race.time<.72?'СТАРТ!':''
  toastTime-=dt;hudTime-=dt
  if(hudTime<=0){
   hudTime=.046;minimap(race)
   hud.classList.toggle('turbo',p.boost>0)
   $('pos').textContent=race.order.indexOf(p)+1
-  const surface=race.track.ground(p.s,p.l)
-  $('sector').textContent=({fast:'Попутная лента',slow:'Встречная лента',sand:'Рыхлый песок',water:'Мелководье',bridge:'Верхний путь',slick:'Скользкий пол'})[surface]||race.track.zone(p.s).title
+  const surface=p.surface||race.track.ground(p.s,p.l)
+  $('sector').textContent=({grass:'Газон',ice:'Морозильник',keys:'Пианино',wet:'Мокрая палуба',fast:'Попутная лента',slow:'Встречная лента',sand:'Рыхлый песок',water:'Мелководье',bridge:'Верхний путь',slick:'Скользкий пол'})[surface]||race.track.zone(p.s).title
+  const target=race.free?race.stars.filter(a=>!a.found).sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0]:race.track.checkpoints?.[p.next]
+  $('pointer').hidden=!target
+  if(target){
+   $('pointer').firstElementChild.style.transform='rotate('+(Math.atan2(target.x-p.x,p.z-target.z)-view.hdg)+'rad)'
+   $('pointer').lastElementChild.textContent=(race.free?'★ ':'')+Math.round(Math.hypot(target.x-p.x,target.z-p.z))+' м'
+  }
   $('nitro').classList.toggle('empty',p.energy<33)
   $('nitro').classList.toggle('burn',p.boost>.25)
   for(let i=0;i<3;i++)$('nitro').querySelectorAll('.energy b')[i].style.setProperty('--battery',clamp((p.energy-i*33)/33)*100+'%')
-  $('lapnum').textContent=p.lap+' / '+opt.laps
+  $('lapnum').textContent=race.free?amount()+' / 5':p.lap+' / '+opt.laps
   $('speed').textContent=Math.round(p.speed*2.42)
   $('bar').firstElementChild.style.width=(clamp(p.speed/34)*100)+'%'
-  $('toast').textContent=p.wrong>1?'Не туда!':toastTime>0?toast:p.shield>0?'Щит  '+Math.ceil(p.shield):p.magnet>0?'Магнит  '+Math.ceil(p.magnet):''
+  $('toast').textContent=!race.free&&p.wrong>1?'Не туда!':toastTime>0?toast:p.shield>0?'Щит  '+Math.ceil(p.shield):p.magnet>0?'Магнит  '+Math.ceil(p.magnet):''
   if(itemLast!==p.item){
    let slot=$('item')
    itemLast=p.item
@@ -244,7 +270,7 @@ function loop(t){
  if(countdown<=0){
   accum+=dt
   while(accum>=.01&&!race.player.finish){race.step(.01,input);accum-=.01}
-  sound.drive(race.player)
+  sound.drive(race.player,race)
  }
  view.render(race,dt,opt,down('KeyV'))
  drawHud(dt)

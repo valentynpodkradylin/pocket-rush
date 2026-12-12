@@ -1,3 +1,4 @@
+import {destinations,openPark} from './parks.js'
 // All distances and vertical profiles use the same units as the simulation.
 export const width=5.8
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(x,y,a)=>x+(y-x)*a
@@ -176,4 +177,7 @@ function makeCourse(def,id){
  const scale=53/Math.max(...path.map(p=>Math.max(Math.abs(p.x),Math.abs(p.z))))
  return {...def,id,min,max,length,distance,height,grade,surf,at,nearest,path,wrap,diff,zones,zone,ramps,pads,gates,cells,props,scale,half,split,deck,base,pitch,vents,belt,beltRange,ground}
 }
-export const courses=definitions.map(makeCourse)
+export const courses=[...definitions,...destinations].map((def,id)=>{
+ const track=makeCourse(def,id)
+ return def.open?openPark(track):track
+})
