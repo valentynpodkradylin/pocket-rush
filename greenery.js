@@ -111,10 +111,10 @@ export function greenery(world,t,clock){
   }
  }
  ground.flush(world,mat,false)
- for(let x=-112;x<112;x+=28)for(let z=-100;z<100;z+=25){
+ for(let x=-168;x<168;x+=28)for(let z=-146;z<146;z+=24.34){
   const lawn=patch()
-  for(let i=0;i<766;i++){
-   const X=x+rnd()*28,Z=z+rnd()*25
+  for(let i=0;i<497;i++){
+   const X=x+rnd()*28,Z=z+rnd()*24.34
    if(t.material(X,Z)!=='grass')continue
    const y=t.terrain(X,Z)-.068,scale=.21+.57*rnd()**2
    for(let j=0;j<4;j++){

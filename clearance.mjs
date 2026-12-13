@@ -6,6 +6,7 @@ globalThis.document={createElement:()=>({getContext:()=>ctx})}
 const {group}=await import('./model.js')
 const {makeRoad,makeFloor}=await import('./road.js')
 const {store}=await import('./store.js')
+const {landmarks}=await import('./landmarks.js')
 const {playspace}=await import('./playspace.js')
 const {horizon}=await import('./horizon.js')
 let seed=341
@@ -16,7 +17,9 @@ for(const track of courses.slice(0,3)){
  playspace(room,track)
  horizon(scenery,track,{value:0})
  if(track.id===0)chunks.push({g:room.children[0]})
- chunks.push({g:scenery})
+ const art=group(world)
+ landmarks(art,track)(4,track.at(2))
+ chunks.push({g:art},{g:scenery})
  world.updateMatrixWorld(true)
  const point=new T.Vector3()
  let bad=new Set()
@@ -51,7 +54,7 @@ for(const track of courses.slice(0,3)){
  let largest=0,portalHeight=0
  for(let car=0;car<cars.length;car++){
   const r=new Race({car,track:track.id,laps:1,level:2,solo:true})
-  for(let i=0;i<10500&&!r.player.finish;i++){
+  for(let i=0;i<17700&&!r.player.finish;i++){
    const p=r.player
    r.step(.01,r.bot(p,.01))
    largest=Math.max(largest,p.alt)

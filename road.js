@@ -3,8 +3,9 @@ import * as T from 'three'
 import {group,mesh,panel,box,flat,batch,label} from './model.js'
 import {delta} from './courses.js'
 
-const surfaces={toys:0,market:0,stock:12,parking:1,metro:1,yard:2,street:3,roof:3,garden:4,blocks:4,pantry:5,space:6,arcade:7,pier:8,cliff:9,beach:13,cafe:10,reef:11,cabinet:14}
+const surfaces={keys:15,pit:16,train:14,lantern:3,express:3,skyway:3,marina:8,wheel:8,cove:11,toys:0,market:0,stock:12,parking:1,metro:1,yard:2,street:3,roof:3,garden:4,blocks:4,pantry:5,space:6,arcade:7,pier:8,cliff:9,beach:13,cafe:10,reef:11,cabinet:14}
 const interiors={
+ keys:[0x492647,0x401d3e,14],express:[0x344668,0x111729,11],cove:[0x15415e,0x136474,14],
  toys:[0x4b7db2,0x92b4cc,16],stock:[0x4d627b,0x343843,13],market:[0x9dbcd0,0xb9c6d0,14],
  pantry:[0xff9d99,0xffe1c2,13],space:[0x12194d,0x14153c,12],
  arcade:[0x34184a,0x201836,11],metro:[0x27506c,0x142440,10],parking:[0x41445c,0x34344e,9],
@@ -38,10 +39,21 @@ export function makeFloor(ref){
   float c=mod(floor(q.x)+floor(q.y),2.);
   float line=1.-smoothstep(.478-d*.0002,.5,max(abs(fract(q.x)-.5),abs(fract(q.y)-.5)));
   float noise=grain(floor(world.xz*56.));
-  if(kind>13.5){
+  if(kind>15.5){
+   col=mix(vec3(.12,.014,.085),vec3(.49,.058,.13),c);
+   col*=.88+.11*noise;
+   col+=vec3(.61,.25,.04)*(1.-line);
+   mir=.027;
+  }else if(kind>14.5){
+   float f=fract((s-440.)/3.),key=mod(floor((s-440.)/3.),7.);
+   col=mix(vec3(.013,.008,.025),vec3(.95,.89,.73),smoothstep(.016,.055,f));
+   if(x<.8&&f<.32&&key!=0.&&key!=3.)col=vec3(.02,.016,.03);
+   col+=vec3(.22,.045,.18)*smoothstep(3.8,5.,abs(x));
+   mir=.118;
+  }else if(kind>13.5){
    float wood=sin(41.*x+sin(x*11.+s*.33)*1.5+sin(s*.68))*.045;
    col=vec3(.77,.407,.147)*(.93+wood+.09*noise);
-   if(s<109.||s>165.){
+   if(s<109.||(s>165.&&s<202.)){
     float rule=mod(s,1.5);
     if((rule<.054&&l>rail-(mod(s,7.5)<.06?1.25:.7))||l>rail-.12)col*=.22;
     col*=.96+.04*sin(x*8.);
@@ -52,7 +64,7 @@ export function makeFloor(ref){
    float rut=abs(abs(x-1.6*sin(s*.11))-1.07);
    col*=1.-.23*bar(rut,.36)*(.7+.3*sin(s*30.+abs(x)*8.));
    if(s>690.){
-    float shore=x-2.-3.9*sin(s*.163)-max(0.,abs(s-740.)-30.)*.62;
+    float shore=x-2.-3.9*sin(s*.163)-max(0.,min(abs(s-783.),abs(s-1680.))-30.)*.62;
     float tide=shore+.22*sin(time*3.+s*.67)+.12*sin(s*3.7-time);
     float surf=sin(2.*tide+time*2.+sin(s*.73+time*.8));
     vec3 wet=mix(vec3(.17,.75,.73),vec3(.02,.46,.69),smoothstep(.3,6.,tide));
@@ -101,7 +113,7 @@ export function makeFloor(ref){
   float lamp=pow(max(0.,1.-abs(sin(s*.375))),2.)*pow(max(0.,1.-abs(cos(x*.61))),3.);
   col=col*(.86+.14*sin(s*.397))+.17*lamp;
   float isRoad=(kind>1.5&&kind<3.5)?1.:0.;
-  float isWood=(kind>13.5||abs(kind-8.)<.1||abs(kind-4.)<.1)?1.:0.;
+  float isWood=((kind>13.5&&kind<14.5)||abs(kind-8.)<.1||abs(kind-4.)<.1)?1.:0.;
   col=surfaceLight(col,world,uv,mir,isRoad,isWood,0.,abs(kind-9.)<.1?1.:0.,0.,abs(kind-3.)<.1?.4:0.,time);
   col*=1.-.4*smoothstep(rail-.97,rail+.02,l);
   if(l>rail-.56&&l<rail-.42&&kind<12.5)col=kind>5.5?vec3(.135,.9,.94):vec3(1.,.64,.055);
@@ -171,8 +183,8 @@ function launchSurface(blue){
   arrow(c,w,h,blue?'#84fbff':'#fff482',blue?3:4)
  },512,512)
 }
-function makeFork(t,g){
- const [start,end,side]=t.fork,night=t.id===1
+function makeFork(t,g,fork){
+ const [start,end,side]=fork,night=t.id===1
  const deck=(_,s)=>t.deck(s,side)+.024,lip=(_,s)=>deck(_,s)+.33
  const outer=s=>side*(t.half(s)+.29)
  const texture=label((c,w,h)=>{
@@ -320,7 +332,7 @@ export function makeRoad(world,track,material){
  }
  const padY=(_,s,l)=>.048+track.deck(s,l)
  for(let b of track.pads)strip(track,jumps,booster,b.s-1.55,b.s+1.55,b.l-1.66,b.l+1.66,padY,padY,.35)
- makeFork(track,jumps)
+ for(const fork of track.forks)makeFork(track,jumps,fork)
  batch(jumps)
  jumps.traverse(o=>{if(o.isMesh)o.material.side=T.DoubleSide})
  return floor

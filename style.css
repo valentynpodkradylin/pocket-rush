@@ -153,7 +153,7 @@ nav{gap:1.44vh}
 nav .race:not(.gold){height:min(7.65vh,5.74vw)}
 .selector{display:flex;gap:.65em;align-items:center}
 #destination{flex:1;min-width:0;max-width:100%;color:var(--gold);background:#071b35;font:1.13em Exo;padding:.34em .55em;border:1px solid #699cc9;border-radius:.48em;cursor:pointer}
-.postcard{position:relative;isolation:isolate;width:100%;aspect-ratio:496/202;background-image:url(data:image/jpeg;base64,@postcards@);background-size:200% 700%;border-radius:.59em;margin:.78em auto .53em;box-shadow:0 0 0 2px #7398ae}
+.postcard{position:relative;isolation:isolate;width:100%;aspect-ratio:496/202;background-image:url(data:image/jpeg;base64,@postcards@);background-size:100% 500%;border-radius:.59em;margin:.78em auto .53em;box-shadow:0 0 0 2px #7398ae}
 .postcard small,.postcard svg{position:absolute;background:#061636e5;color:var(--map-color);font: .76em Exo}
 .postcard small{top:.61em;left:.61em;padding:.37em .7em;border-left:3px solid}
 .postcard svg{width:20%;height:46%;right:2%;bottom:4%;padding:.36em;stroke:var(--map-color);fill:none;stroke-width:6;border-radius:.61em}
@@ -184,6 +184,10 @@ nav .race:not(.gold){height:min(7.65vh,5.74vw)}
 .profile b{color:var(--map-color)}
 .profile svg{height:2.8em;margin-top:.45em;fill:none;stroke:var(--map-color);stroke-width:2}
 .profile polygon{stroke:none;fill:var(--map-color);opacity:.22}
+.guide{display:flex;align-items:center;justify-content:space-between;gap:.72em;margin-top:.36em;color:#c6d8f3}
+.guide select{font:inherit;min-width:0;max-width:68%;flex:1;border:1px solid #6bc4ff59;background:#193963;color:white;border-radius:.5em;padding:.36em}
+.guide select:focus-visible{outline:2px solid var(--gold)}
+.guide option{background:#102349}
 .details{font-size:.84em;color:#cbe4ff;text-align:center;margin:.49em auto .63em}
 .details span{color:var(--gold);margin:0 .35em}
 #card[data-screen="garage"] .row{padding:.54em 0}
@@ -217,6 +221,9 @@ nav .race:not(.gold){height:min(7.65vh,5.74vw)}
 }
 @media(max-height:570px) and (min-aspect-ratio:1/1){
  .profile svg{height:1.98em}
+ #card[data-screen=track]:has(.row:nth-child(7)) .profile{grid-row:4/6}
+ #card[data-screen=track]:has(.row:nth-child(7))>.race{grid-row:5;margin-top:.37em}
+ #card[data-screen=track] .guide select{min-height:26px}
  #card[data-screen=track] .row{padding:.39em 0}
  .courses button{padding:.38em .22em .52em}
  .courses svg{height:10vh}

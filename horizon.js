@@ -103,10 +103,7 @@ function city(g,rnd){
    box(k,glow(0xff4848),0,h+4,-r,.85,.87,.87)
   }
  }
- for(let [x,z,h] of [[-20,-35,48],[8,-40,26],[74,52,57],[-63,23,30],[70,-48,43],[4,73,25]]){
-  box(g,glass[Math.floor(rnd()*4)],x,h/2-9,z,11,h,12)
-  box(g,glow(0x4feafa),x,h-9,z,11.25,.43,12.2)
- }
+
 }
 function bridge(g){
  const k=group(g,0,0,-124),red=0xe85735
@@ -162,7 +159,8 @@ export function horizon(world,t,time){
  let seed=5832
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
  atmosphere(world,night,t)
- if(sea){ocean(world,time,t.storm);if(!t.ship)islands(g,rnd)}
+ g.scale.set(t.open?1.51:1.94,1,t.open?1.51:1.94)
+ if(sea){ocean(world,time,t.storm);islands(g,rnd)}
  else{
   box(g,glow(night?0x191932:0x64a660),0,-9.5,0,680,1,680)
   if(t.open){

@@ -8,10 +8,10 @@ const palette={
 }
 const kinds=Object.keys(palette)
 function atlas(t,mask){
- return texture(1536,1536,(c,w,h)=>{
-  c.scale(w/240,h/240);c.translate(120,120)
+ return texture(2048,2048,(c,w,h)=>{
+  c.scale(w/352,h/352);c.translate(176,176)
   function ink(key){return mask?'rgb('+kinds.indexOf(key)*10+',0,0)':palette[key]}
-  c.fillStyle=ink(t.main);c.fillRect(-120,-120,240,240)
+  c.fillStyle=ink(t.main);c.fillRect(-176,-176,352,352)
   if(t.road){
    c.beginPath();c.lineCap='round';c.lineJoin='round'
    for(let i=0;i<t.path.length;i+=4){const p=t.path[i];c.lineTo(p.x,p.z)}
@@ -50,18 +50,11 @@ function atlas(t,mask){
     c.fillStyle='#8b8c90';for(let i=0;i<7;i++)c.fillRect(-65,z+i*.53,3,.17)
    }
   }
-  if(t.theme==='play'){
-   for(let i=0;i<13;i++){
-    c.fillStyle='#181830';c.fillRect(-85,-49.5+3*i,18,.31)
-    if(![2,6].includes(i%7))c.fillRect(-85,-49.5+3*i-.74,9,1.53)
-   }
-   c.strokeStyle='white';c.lineWidth=.45;c.strokeRect(-41,-40,52,40)
-   c.beginPath();c.arc(-15,-20,7,0,6.29);c.stroke()
-   c.fillStyle='#fffcde';c.fillRect(-15,-40,.4,40)
-  }
-  for(let p of t.patches.filter(p=>p.surface==='rail')){
-   for(let i=0;i<p.w;i+=2.2){c.fillStyle='#634127';c.fillRect(p.x-p.w/2+i,p.z-p.d/2,1,p.d)}
-   for(let sign of [-1,1]){c.fillStyle='#bcbfbe';c.fillRect(p.x-p.w/2,p.z+sign*1.57,p.w,.41)}
+  if(t.theme==='suburb'){
+   c.strokeStyle='#f1e8bf';c.lineWidth=.33;c.strokeRect(48,-66,68,34)
+   c.beginPath();c.arc(82,-49,7,0,6.29);c.stroke()
+   c.fillStyle='#f1e8bf';c.fillRect(81.8,-66,.4,34)
+   for(const x of [48,106])c.strokeRect(x,-55,10,12)
   }
  })
 }
@@ -71,7 +64,7 @@ export function paving(world,t,asphalt){
  const {reflect,reflection,size,planeY,time,fogCol,fogDensity}=asphalt.uniforms
  const material=new T.ShaderMaterial({
   lights:true,uniforms:{...shareLight(asphalt.uniforms),map:{value:map},mask:{value:mask},reflect,reflection,size,planeY,time,fogCol,fogDensity,
-    storm:{value:+t.storm}},
+    storm:{value:0}},
   vertexShader:`
    ${shadowVertex}
    varying vec3 pos;
@@ -87,7 +80,7 @@ export function paving(world,t,asphalt){
    float edge(float value){return abs(fract(value)-.5);}
    float grid(vec2 p,float w){return 1.-smoothstep(.5-w,.5,max(edge(p.x),edge(p.y)));}
    void main(){
-    vec2 p=pos.xz,uv=p/240.+.5;
+    vec2 p=pos.xz,uv=p/352.+.5;
     vec3 col=texture2D(map,uv).rgb;
     float m=floor(texture2D(mask,uv).r*25.5+.5);
     float d=length(cameraPosition-pos);
@@ -125,12 +118,12 @@ export function paving(world,t,asphalt){
      if(m==12.)col+=.02*sin(p.x*8.+time*4.+p.y);
     }else col*=variation+grain*.24;
     vec2 screen=gl_FragCoord.xy/size;screen.y=1.-screen.y;
-    col=surfaceLight(col,pos,screen,gloss,m==0.?1.:0.,m>=11.&&m<=13.?1.:0.,m==2.?1.:0.,m==4.||m==5.||m==15.?1.:0.,m==6.?1.:0.,storm,time);
+    col=surfaceLight(col,pos,screen,gloss,m==0.?1.:0.,m>=11.&&m<=13.?1.:0.,m==2.?1.:0.,m==4.||m==5.||m==15.?1.:0.,m==6.?1.:0.,m==12.?1.:0.,time);
     gl_FragColor=vec4(mix(col,fogCol,1.-exp(-fogDensity*fogDensity*d*d)),1.);
     #include <colorspace_fragment>
    }`
  })
- const geometry=new T.PlaneGeometry(226,200,226,200)
+ const geometry=new T.PlaneGeometry(t.bounds.x*2,t.bounds.z*2,t.bounds.x*2,t.bounds.z*2)
  geometry.rotateX(-Math.PI/2)
  const v=geometry.attributes.position
  for(let i=0;i<v.count;i++)v.setY(i,t.terrain(v.getX(i),v.getZ(i)))

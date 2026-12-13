@@ -18,8 +18,8 @@ let jump=0,land=0,game=new Race({solo:true},type=>{if(type==='land')land++})
 for(let i=0;i<391;i++){drive(game,.01,1);jump=Math.max(jump,game.player.y)}
 assert(jump>1.45);assert(land>0)
 
-assert.equal(courses.length,14)
-assert.ok(courses[0].distance>541.49*1.6)
+assert.equal(courses.length,5)
+assert(courses.every((t,i)=>t.distance>[954,937,875,617,639][i]*1.85 && t.zones.length>=12))
 assert.equal(new Set(courses.slice(0,3).map(t=>t.knots.toString())).size,3)
 assert.equal(new Set(courses.slice(0,3).map(t=>t.profile.toString())).size,3)
 let runs=0
@@ -65,7 +65,8 @@ for(const track of courses.slice(0,3)){
  assert(slopeEffect(-1)>slopeEffect(1))
  const widths=path.map(p=>track.half(p.s))
  assert(Math.max(...widths)>8&&Math.min(...widths)<4.5)
- const [start,end,side,rise]=track.fork
+ assert.equal(track.forks.length,2)
+ for(const [start,end,side,rise] of track.forks)
  for(let sign of [1,-1]){
   const at=start+21,l=sign*3.45
   place(at,l)
@@ -91,24 +92,24 @@ for(const track of courses.slice(0,3)){
   place(v.s,v.l,8);c.energy=0
   drive(e,.31,1)
   assert(c.alt>1.75&&c.energy===12&&!c.ground)
-  drive(e,1.52,1)
-  assert(c.ground&&c.energy>12)
+  for(let n=0;n<200&&!c.ground;n++)drive(e,.01,1)
+  assert(c.ground&&c.energy>12,'landing after vent '+v.s)
  }
  if(id===0){
-  place(857,-2.45,10);drive(e,.22,1);const fast=c.speed
-  place(857,2.45,10);drive(e,.22,1);assert(fast>c.speed+4)
+  place(1594,-2.45,10);drive(e,.22,1);const fast=c.speed
+  place(1594,2.45,10);drive(e,.22,1);assert(fast>c.speed+4)
  }
  if(id===2){
-  assert.equal(track.ground(734,6.6),'water')
-  place(734,6.6,13);drive(e,.14);const wet=c.speed
-  place(734,-6.6,13);drive(e,.14);assert(c.speed>wet+.3)
+  assert.equal(track.ground(780,6.6),'water')
+  place(780,6.6,13);drive(e,.14);const wet=c.speed
+  place(780,-6.6,13);drive(e,.14);assert(c.speed>wet+.3)
  }
  console.log(track.name,'both branches, variable width, vents and surface tests passed')
  for(let car=0;car<cars.length;car++){
   const laps=[1,3,5,1,3,1,1,3,1][car],solo=car%2===1,events={},seen=new Set()
   const race=new Race({track:id,car,level:car%3,laps,solo},(k,c)=>{if(!c.i)events[k]=(events[k]||0)+1})
   let player=race.player,lo=0,hi=0
-  for(let i=0;i<11000*laps&&!player.finish;i++){
+  for(let i=0;i<18500*laps&&!player.finish;i++){
    race.step(.01,race.bot(player,.01))
    seen.add(track.zone(player.s).i)
    lo=Math.min(lo,player.y);hi=Math.max(hi,player.y)

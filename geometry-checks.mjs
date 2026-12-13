@@ -10,6 +10,7 @@ const {group}=await import('./model.js')
 const {makeRoad,makeFloor}=await import('./road.js')
 const {store}=await import('./store.js')
 const {horizon}=await import('./horizon.js')
+const {landmarks}=await import('./landmarks.js')
 const {playspace}=await import('./playspace.js')
 function check(g){
  let count=0,tris=0
@@ -42,6 +43,7 @@ for(let track of courses.slice(0,3)){
  const fans=playspace(world,track)
  assert.equal(fans.length,track.vents.length)
  for(let f of fans){f.animate(2.4);assert(f.root.children[1].rotation.y!==0)}
+ landmarks(world,track)(4,track.at(2))
  let total=check(world), surfaces=new Set()
  assert.equal(floor.children.length,track.zones.length)
  floor.children.forEach((o,k)=>{
@@ -64,6 +66,8 @@ const {park}=await import('./park-view.js')
 for(const t of courses.filter(c=>c.open)){
  const root=group(),floor=makeFloor(null)
  const stage=park(root,t,{},floor)
+ const {courtyards}=await import('./courtyards.js')
+ courtyards(root,t)(3,t.at(0))
  const layout=check(root)
  assert(stage.floor.geometry.attributes.position.count>20000)
  assert(layout[1]>100000)

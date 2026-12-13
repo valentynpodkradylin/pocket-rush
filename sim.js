@@ -24,7 +24,7 @@ export class Race{
  constructor(options,fx=()=>{}){
   this.opt={track:0,laps:3,level:1,car:0,...options}
   this.track=courses[this.opt.track]
-  this.free=!!this.opt.free||!!this.track.arena
+  this.free=!!this.opt.free
   if(this.free)this.opt.solo=true
   this.stars=(this.track.stars||[.09,.27,.44,.69,.87].map((u,i)=>{
    const s=u*this.track.length,l=(i%2?1:-1)*(this.track.half(s)-1.25)
@@ -34,9 +34,22 @@ export class Race{
   this.cells=this.track.cells.map(b=>({...b,cool:0}))
   this.fx=fx;this.time=0;this.oils=[];this.pulses=[]
   this.boxes=gates.flatMap(s=>(this.track.split(s)?[-3.6,3.6]:[-3.3,0,3.3]).map(l=>({s,l,...at(s,l),y:this.track.base(s,l),cool:0})))
+  const section=this.free&&this.track.zones[this.opt.section]
+  let start=this.free?0:-2
+  if(section&&section.i>0){
+   // Keep the car on flat ground and away from items at a free drive start.
+   for(let s=section.s+4;s<section.end-3;s++){
+    const p=at(s)
+    if(this.track.ramps.some(r=>Math.abs(this.track.diff(s,r.s))<12))continue
+    if(this.track.vents.some(v=>hypot(p.x-v.x,p.z-v.z)<v.r+2))continue
+    if(this.track.pads.some(v=>Math.abs(this.track.diff(s,v.s))<4)||gates.some(g=>Math.abs(this.track.diff(s,g))<3))continue
+    if(this.track.split(s)||this.track.surf(s,0).ramp)continue
+    start=s;break
+   }
+  }
   this.racers=Array.from({length:this.opt.solo?1:6},(_,i)=>{
    const idx=(this.opt.car+i)%cars.length
-   const s=this.opt.solo?-2:-2-Math.floor((5-i)/2)*3.65-(i%2?0:.36)
+   const s=this.opt.solo?start:-2-Math.floor((5-i)/2)*3.65-(i%2?0:.36)
    const l=this.opt.solo?0:(i%2?-1:1)*1.72
    return {...at(s,l),spec:cars[idx],idx,i,s:wrap(s),dist:s,l,vx:0,vz:0,y:0,vy:0,steer:0,spin:0,speed:0,drift:0,gas:0,roll:0,boost:0,shield:0,item:-1,cool:0,aiUse:0,stuck:0,slip:0,ghost:0,ground:true,tilt:0,nextBurn:4+i*.87,energy:66,magnet:0,road:0,slope:0,alt:0,lap:1,lapAt:0,splits:[],finish:0,pad:0,wrong:0,hit:0,air:0}
   })
@@ -98,25 +111,38 @@ export class Race{
   const lane=clamp(2.5*sin(c.i*9.34+this.time*.62)+.65*cos(c.s*.095),-3,3)
   let target=lane
   for(const b of this.boxes)if(!b.cool&&c.item<0&&diff(b.s,c.s)>0&&diff(b.s,c.s)<14&&abs(b.l-lane)<1.65)target=b.l
-  const [entry,exit,side]=this.track.fork
+  const [entry,exit,side]=this.track.forks.find(([a,b])=>c.s>a-20&&c.s<b-2)||[]
   if(c.s>entry-20&&c.s<exit-2){
    const choice=c.s>=entry?Math.sign(c.l||side):(c.i+c.lap)%2?side:-side
    target=choice*3.75
   }else if(this.track.belt(c.s+look))target=-2.72
   target=clamp(target,1.55-this.track.half(c.s+look),this.track.half(c.s+look)-1.55)
+  if(this.track.open){
+   // Set up an outside line before a takeoff followed by a tight bend.
+   for(const ramp of this.track.ramps){
+    const gap=diff(ramp.s,c.s)
+    if(gap> -ramp.len&&gap<27&&Math.max(abs(delta(at(ramp.s+26).h-at(ramp.s).h)),abs(delta(at(ramp.s+40).h-at(ramp.s+15).h)))>.42)target=-Math.sign(ramp.l)*2.74
+   }
+  }
   const aim=this.track.checkpoints?.[c.next]
   const missed=aim&&(diff(aim.s,c.s)<-2||abs(diff(aim.s,c.s))>50||abs(c.l)>9)
   const p=missed?aim:at(c.s+look,target),a=delta(Math.atan2(p.x-c.x,c.z-p.z)-c.h)
   c.lost=missed?c.lost+dt:0
   let bend=abs(delta(at(c.s+6+c.speed*.52).h-at(c.s+1).h))
+  const turnAhead=this.track.open?Math.abs(delta(at(c.s+31).h-at(c.s+4).h)):0
+  if(this.track.open){
+   // Anticipate the bend after the landing even when a previous bend cancels it out.
+   const next=Math.abs(delta(at(c.s+43).h-at(c.s+21).h))
+   bend=Math.max(bend*1.3,.97*turnAhead,.89*next)
+  }
   const behind=clamp((this.player.dist-c.dist)/65,-1,1)
-  if(c.energy>=33&&this.time>4&&c.speed>13&&c.ground&&bend<.19&&abs(a)<.18&&c.boost<=0&&this.time>c.nextBurn)this.nitro(c)
+  if(c.energy>=33&&this.time>4&&c.speed>13&&c.ground&&turnAhead<.33&&bend<.19&&abs(a)<.18&&c.boost<=0&&this.time>c.nextBurn)this.nitro(c)
   const vmax=c.spec.speed*([.78,.93,1.025][level]+behind*.068+(c.i-3)*.011)
   const want=Math.min(vmax,(23.8+level*1.55)/(1+.55*bend+.29*abs(a)))
   c.stuck=c.speed<2&&this.time>2?c.stuck+dt:0
   if(c.stuck>1.5||c.wrong>1.8||c.lost>2.6)this.reset(c)
   if(c.item!==-1&&c.aiUse<0&&(c.item!==1||this.racers.some(b=>b!==c&&hypot(b.x-c.x,b.z-c.z)<10)))this.use(c)
-  return {steer:clamp(a*2.05,-1,1),gas:c.speed<want?1:c.speed>want+3?-1:0,drift:false}
+  return {steer:clamp(a*2.05,-1,1),gas:c.speed<want?1:c.speed>want+(this.track.open?1.35:3)?-1:0,drift:false}
  }
  move(c,u,dt){
   const {nearest,diff,length,surf,props,pads,half,base,pitch,split,vents}=this.track
@@ -140,7 +166,7 @@ export class Race{
    if(c.ground){
     const ground=t.open?(c.surface||t.material(c.x,c.z)):t.ground(c.s,c.l)
     const sand=ground==='sand'
-    const grip=({sand:.69,slick:.56,water:.48,grass:.71,dirt:.76,gravel:.73,wet:.62,marble:.79,ice:.45,tile:.8,carpet:1.19,rug:1.14})[ground]??1
+    const grip=({sand:.69,slick:.56,water:.48,grass:.71,dirt:.76,gravel:.73,wet:.62,tile:.71,pitch:1.19,rug:1.14})[ground]??1
     const throttle=c.boost&&u.gas>=0?1:u.gas
     const limit=(throttle>=0?v.speed:9.5)*(c.boost?1.46:1)
     const a=throttle*f<0?26:c.boost?32:v.acc*(c.i?.88+.05*this.opt.level:1)
@@ -171,10 +197,6 @@ export class Race{
   c.s=p.s;c.l=p.l;c.heading=p.h
   if(t.open){
    c.surface=t.material(c.x,c.z,p)
-   if(c.surface==='keys'&&c.ground){
-    const key=Math.floor((c.z+49.5)/3)
-    if(key!==c.note){c.note=key;this.fx('note',c)}
-   }else c.note=null
    if(!this.free){
     const goal=t.checkpoints[c.next],gap=hypot(c.x-goal.x,c.z-goal.z)
     const last=c.next===t.checkpoints.length-1
@@ -190,7 +212,7 @@ export class Race{
   c.wrong=change<-.018&&!c.spin?c.wrong+dt:0
   const bound=half(p.s)-.82
   if(split(p.s)){
-   const sign=lane||this.track.fork[2]
+   const sign=lane||this.track.forkAt(p.s)[2]
    if(sign*c.l<1){
     const ex=sign-c.l
     c.x+=p.rx*ex;c.z+=p.rz*ex;c.l=sign
@@ -208,6 +230,10 @@ export class Race{
    const d=hypot(dx,dz)||.01
    if(d<r){c.x+=dx*(r-d)/d;c.z+=dz*(r-d)/d;this.bounce(c,dx/d,dz/d)}
   }
+  if(!t.open&&t.ground(c.s,c.l)==='keys'&&c.ground){
+   const key=Math.floor((c.s-440)/3)
+   if(key!==c.note){c.note=key;this.fx('note',c)}
+  }else c.note=null
   const touch=t.open?t.contact(c.x,c.z,c.h):surf(c.s,c.l)
   const {h:floor,slope}=touch
   const lastRoad=c.road
@@ -222,7 +248,7 @@ export class Race{
   c.vent=vent
   // Add downforce at the apex and limit relative lift over a sharp downhill crest.
   const roadV=(c.road-lastRoad)/dt
-  const maxAir=t.arena?11:t.open?5.2:3.87
+  const maxAir=t.open?6.9:3.87
   c.vy-=(20+Math.max(0,c.alt-maxAir+1.62)*24)*dt
   if(c.alt>maxAir-1.47)c.vy=Math.min(c.vy,roadV+Math.max(0,maxAir-c.alt)*8.5)
   c.y+=c.vy*dt
@@ -282,12 +308,6 @@ export class Race{
    const x=end<side?a.rz:a.rx*n,z=end<side?-a.rx:a.rz*n
    c.x+=x*(Math.min(end,side)+.04);c.z+=z*(Math.min(end,side)+.04)
    this.bounce(c,x,z)
-  }
-  if(t.theme==='play'&&abs(c.z-3)<2.08&&c.y<3){
-   for(let j=0;j<4;j++){
-    const tx=trainX(this.time,j)
-    if(abs(tx-c.x)<4.45&&!c.hit){c.vx+=7;this.spin(c,1);c.hit=.75}
-   }
   }
   if(t.hose&&abs(c.x-t.hose.x)<13&&abs(c.z-t.hose.at(c.x))<.39&&c.ground&&!c.bump){
    c.vx*=.82;c.vz*=.82;c.springV=-1.6;c.vy=2+Math.min(3,c.speed*.17)
@@ -353,4 +373,3 @@ export class Race{
   }
  }
 }
-export const trainX=(time,j)=>((time*14+123-j*9)%278)-139

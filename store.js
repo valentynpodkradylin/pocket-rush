@@ -335,7 +335,7 @@ export function store(world,img,track){
  batch(frame)
  for(const zone of track.zones){
   const {type:t}=zone,span=zone.end-zone.s,n=Math.max(2,Math.round(span/8.36))
-  if(t==='cabinet')continue
+  if(['cabinet','train','keys','pit','lantern','skyway','express','marina','wheel','cove'].includes(t))continue
   let g
   for(let i=0;i<n;i++){
    if(i%4===0){
@@ -368,6 +368,7 @@ export function store(world,img,track){
     }
    }
    for(let sign of [-1,1]){
+    if((t==='roof'&&sign===1&&s>934&&s<980)||(t==='street'&&s>1020&&s<1132))continue
     if((t==='roof'&&i%3!==1)||(t==='blocks'&&sign===1&&i%2)||(t==='cliff'&&sign<0&&i%5!==1)
      ||(t==='garden'&&sign===1&&i%3!==1)||(t==='beach'&&sign===1&&i%3===2))continue
     const half=Math.max(track.half(s),track.half(start),track.half(end))

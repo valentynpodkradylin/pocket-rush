@@ -1,5 +1,14 @@
 const TAU=Math.PI*2,Hz=n=>440*Math.pow(2,(n-69)/12)
 const {sin,exp,min,max}=Math
+// Each course has its own tempo, rhythm and lead phrase. Pitches are chord
+// offsets in semitones, rests are left empty for the drums and bass.
+const scores=[
+ {bpm:148,key:0,wave:'triangle',lead:[0,,3,,,7,,5,,3,,,0,,,]},
+ {bpm:166,key:-3,wave:'sawtooth',lead:[0,12,,,7,,3,,,10,7,,,3,,7]},
+ {bpm:130,key:2,wave:'sine',lead:[7,,,12,,,14,,10,,,7,,5,,3]},
+ {bpm:154,key:5,wave:'square',lead:[0,,,7,10,,7,,12,10,,,7,,,3]},
+ {bpm:136,key:3,wave:'triangle',lead:[12,,7,,3,,,5,7,,,3,,0,,7]}
+]
 export class Sound{
  constructor(opt){this.opt=opt;this.mode='menu'}
  start(){
@@ -82,9 +91,8 @@ export class Sound{
   const c=this.ctx
   if(c.state!=='running')return
   const mode=this.mode==='race'?this.opt.track:-1
-  const house=[2,4,8,11].includes(mode),fast=[1,6,9,12].includes(mode)
-  const shift=mode<0?0:[0,-3,2,5,3,-2,0,3,7,5,-5,2,-4,1][mode]
-  let step=15/(mode<0?130:house?130:fast?166:148)
+  const score=scores[mode],house=mode===2||mode===4,fast=mode===1
+  const shift=score?.key??0,step=15/(score?.bpm??130)
   if(this.next<c.currentTime-.05)this.next=c.currentTime+.014
   while(this.next<c.currentTime+.24){
    const k=this.beat%16,bar=Math.floor(this.beat/16)%32
@@ -128,9 +136,14 @@ export class Sound{
      [67,0,72,0,0,76,0,0,79,0,0,76,0,72,0,0],
      [74,0,0,0,72,0,0,0,69,0,0,0,72,0,73,0]
     ][part][k]
+    if(score&&(section===1||section===3)){
+     const interval=score.lead[k]
+     notes=interval==null?0:root-shift+36+interval
+    }
     if(notes){
      let hz=Hz(notes+shift-(breakdown?12:0)),d=step*(k%4===0?4.4:2.68)
-     this.tone('triangle',hz,t,d,.103,null,0,true)
+     const wave=score?.wave??'triangle',bright=wave==='square'||wave==='sawtooth'
+     this.tone(wave,hz,t,d,bright?.065:.103,null,bright?1900:0,true)
      this.tone('square',hz*1.006,t,d,.051,null,3100,true)
     }
    }
@@ -139,31 +152,28 @@ export class Sound{
  }
  key(n){
   if(!this.ctx)return
-  const note=Hz([60,62,64,65,67,69,71,72,74,76,77,79,81][n]||72)
+  const note=Hz([60,62,64,65,67,69,71,72,74,76,77,79,81][n%13]||72)
   this.tone('triangle',note,this.ctx.currentTime,.44,.26,0,0,false,true)
   this.tone('sine',note*2,this.ctx.currentTime,.27,.13,0,0,false,true)
  }
  ambience(r,now){
   if(!r||!this.opt.sound)return
   const t=r.track,p=r.player,k=t.theme,zone=t.zone(p.s).type
-  if(this.race!==r){this.race=r;this.ambientAt=0;this.chimeAt=0;this.thunderAt=1.1}
-  if(k==='storm'&&r.time>=this.thunderAt){this.thunderAt+=13.7;this.play('rumble',now,.45,.32,true)}
+  if(this.race!==r){this.race=r;this.ambientAt=0;this.chimeAt=0}
   if(now>=this.ambientAt){
    this.ambientAt=now+1.94
-   if(t.ship||t.id===2||k==='glass')this.play(t.storm?'rain':'sea',now,t.storm?.53:.35,1,true)
-   if(k==='shop'||['stock','market','metro','parking'].includes(zone))this.tone('triangle',71,now,2.35,.086,74,0,false,true,.24)
-   if(k==='west')this.play('sea',now,.31,.61,true)
-   if(k==='gallery'||k==='orbit')this.tone('sine',k==='orbit'?166:220,now,2.42,.043,167,0,false,true,.39)
+   if(t.id===2||k==='home'&&p.surface==='water')this.play('sea',now,zone==='cove'?.24:.35,1,true)
+   if(['stock','market','metro','parking','express'].includes(zone))this.tone('triangle',71,now,2.35,.086,74,0,false,true,.24)
+   if(zone==='pit')this.tone('sine',190,now,.46,.06,530,0,false,true)
+   if(k==='suburb'&&p.surface==='wet')this.play('rain',now,.34,1,true)
   }
   if(now<this.chimeAt)return
   this.chimeAt=now+3.4+Math.random()*2.26
-  if(['suburb','home','glass'].includes(k)||zone==='garden'){
+  if(k==='suburb'||k==='home'||zone==='garden'){
    for(let i=0;i<3;i++)this.tone('sine',1600+i*240,now+i*.15,.13,.064,3100-i*185,0,false,true)
-  }else if(k==='play'){
-   for(let i of [0,1])this.tone('triangle',705,now+i*.48,.44,.084,984,0,false,true)
-  }else if(k==='west'){
-   for(let f of [566,883,1138])this.tone('sine',f,now,1.7,.039,f*.993,0,false,true)
-  }else if(t.ship)this.tone('sine',95,now,1.54,.089,86,0,false,true,.25)
+  }else if(zone==='train'||zone==='express'){
+   for(let i of [0,1])this.tone('triangle',zone==='express'?443:705,now+i*.48,.44,.084,zone==='express'?354:984,0,false,true)
+  }else if(zone==='marina')this.tone('sine',95,now,1.54,.089,86,0,false,true)
  }
  drive(p,r){
   if(!this.ctx)return

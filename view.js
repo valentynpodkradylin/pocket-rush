@@ -1,3 +1,5 @@
+import {landmarks} from './landmarks.js'
+import {courtyards} from './courtyards.js'
 import {Film} from './film.js'
 import {lightingRig,prepareLight,moveLights} from './daylight.js'
 import {vehicle,studio} from './bodywork.js'
@@ -105,6 +107,7 @@ export class View{
    this.scene.background.setHex(track.sky)
    this.scene.fog.color.setHex(track.fog)
    this.asphalt.uniforms.fogCol.value.setHex(track.fog)
+   this.details=track.open?courtyards(this.world,track):landmarks(this.world,track)
    prepareLight(this)
    const goal=pickup(),energy=battery()
    this.picks=race.boxes.concat(race.cells).map((b,i)=>{
@@ -164,17 +167,18 @@ export class View{
   let zone=track.zone(p.s)
   if(this.zone!==zone){
    this.zone=zone
-   const special={space:0x29295b,arcade:0x47295e,reef:0x007aa4,stock:0x8595ae,parking:0x495271,metro:0x384c67}
-   const tint=special[zone.type]??(['suburb','arena'].includes(track.theme)?0xffc695:track.fog)
+   const special={cove:0x084463,express:0x403963,keys:0x6b3051,space:0x29295b,arcade:0x47295e,reef:0x007aa4,stock:0x8595ae,parking:0x495271,metro:0x384c67}
+   const tint=special[zone.type]??(track.theme==='suburb'?0xffc695:track.fog)
    this.scene.fog.color.setHex(tint);this.asphalt.uniforms.fogCol.value.setHex(tint)
    this.density=special[zone.type]?.014:track.id===1?.0046:track.storm?.008:.0056
   }
   this.clock+=dt;this.hit*=Math.exp(-dt*8)
+  this.details(this.clock,p)
   this.park?.animate(race,this.clock,quality)
   this.stars(race,this.clock)
   const flash=track.storm&&!opt.calm?Math.max(0,1-(race.time%13.7)*2.6):0
   const night=!!(track.night||track.id===1)
-  const inside=['toys','market','stock','space','arcade','reef','parking','metro','pantry','cafe'].includes(zone.type)
+  const inside=['toys','market','stock','space','arcade','reef','parking','metro','pantry','cafe','keys','express','cove'].includes(zone.type)
   moveLights(this,race,night,inside,flash,quality)
   this.asphalt.uniforms.time.value=this.clock
   this.scene.fog.density=mix(this.scene.fog.density,this.density,1-Math.exp(-dt*7))
@@ -273,7 +277,7 @@ export class View{
   const along=Math.cos(h-(p.heading??p.h)),reach=5.1
   const behind=track.open?track.terrain(cx,cz):track.base(q.s,lateral)
   const ahead=track.open?track.terrain(p.x+x*reach,p.z+z*reach):track.base(p.s+reach*along,p.l)
-  const lift=clamp(p.alt,0,track.arena?11:5)
+  const lift=clamp(p.alt,0,track.open?7:5)
   // Keep the camera above a launch ramp even after a sideways landing or a respawn.
   let clear=0
   for(let i=0;i<4;i++){
@@ -290,7 +294,7 @@ export class View{
   let cap=Math.min(8.46,3.91+Math.max(0,Math.abs(track.diff(q.s,0))-1.4)*.48)
   for(const gate of track.zones)cap=Math.min(cap,5.49+Math.max(0,Math.abs(track.diff(q.s,gate.s))-1.6)*.46)
   if(track.open){
-   cap=track.arena?16:Math.min(9.5,3.86+Math.max(0,Math.abs(track.diff(q.s,0))-1.5)*.46)
+   cap=Math.min(9.5,3.86+Math.max(0,Math.abs(track.diff(q.s,0))-1.5)*.46)
    if(track.theme==='suburb'&&Math.abs(cx+54)<20)cap=Math.min(cap,3.53+Math.max(0,Math.abs(cz+35)-10)*.4)
   }
   const y=behind+Math.min(cap,Math.max(clear,(portrait?4.05:track.open?3.14:3.66)+(opt.cam?1.43:0)+lift*.74))

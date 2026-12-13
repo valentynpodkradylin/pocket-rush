@@ -13,7 +13,7 @@
 | [Kloppenheim 05](https://polyhaven.com/a/kloppenheim_05_puresky) | kloppenheim_05_puresky_2k.hdr | Дневное небо и освещение |
 | [Rosendal Park Sunset](https://polyhaven.com/a/rosendal_park_sunset_puresky) | rosendal_park_sunset_puresky_1k.hdr | Закат и отражения |
 
-Файлы sunset.jpg и storm.jpg сняты в фоторежиме игры.
+Файлы sunset.jpg и storm.jpg сняты в фоторежиме игры на трассах «Летний проезд» и «Ночной квартал».
 
 ## Иллюстрации
 

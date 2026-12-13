@@ -3,13 +3,14 @@ import {Race,cars,items,clamp,courses} from './sim.js'
 import {Sound} from './audio.js'
 import {icon} from './icons.js'
 import {$,clock,menu,route,laps,title,minimap,power} from './menus.js'
-let opt={track:3,sound:true,music:68,fx:71,car:0,cam:0,level:1,laps:3,solo:false,free:false,quality:0,calm:false},books={}
+let opt={track:0,sound:true,music:68,fx:71,car:0,cam:0,level:1,laps:3,solo:false,free:false,quality:0,calm:false},books={}
 let persistent=true
 try{Object.assign(opt,JSON.parse(localStorage.getItem('pr.options')));books=JSON.parse(localStorage.getItem('pr.times'))||{}}catch{persistent=false}
 if(!courses[opt.track])opt.track=0
+if(!courses[opt.track].zones[opt.section])opt.section=0
 if(!cars[opt.car])opt.car=0
-const free=()=>opt.free||courses[opt.track].arena
-const found=()=>books['stars-'+opt.track]||0
+const free=()=>opt.free
+const found=()=>books['v6-stars-'+opt.track]||0
 const amount=()=>found().toString(2).split('1').length-1
 function save(){
  try{localStorage.setItem('pr.options',JSON.stringify(opt));localStorage.setItem('pr.times',JSON.stringify(books))}catch{persistent=false}
@@ -74,6 +75,7 @@ function update(k,dir=1){
  else{
   let n={track:courses.length,car:cars.length,cam:2,level:3}[k]
   opt[k]=(opt[k]+n+dir)%n
+  if(k==='track')opt.section=0
  }
  sound.volume();refresh();save()
 }
@@ -96,7 +98,7 @@ function fx(type,c){
  if(type==='note')sound.key(c.note)
  if(type==='trick')notice('Бочка! +20 нитро',1.16)
  if(type==='star'){
-  books['stars-'+opt.track]=race.stars.reduce((a,s)=>a|(s.found?1<<s.i:0),0)
+  books['v6-stars-'+opt.track]=race.stars.reduce((a,s)=>a|(s.found?1<<s.i:0),0)
   save();notice(amount()===5?'Все звёзды собраны!':'Звезда! '+amount()+' / 5',1.5)
  }
  if(type==='magnet')notice('Магнит!',.75)
@@ -181,9 +183,9 @@ function handle(e){
  if(go!=='sound'&&go!=='use')sound.effect('click')
  if(['settings','track','garage','records','help'].includes(go)){popup(go);return}
  if(go==='change'){update(key,+dir);popup(mode);return}
- if(go==='circuit'){opt.track=+id;save();refresh();popup(mode);return}
+ if(go==='circuit'){opt.track=+id;opt.section=0;save();refresh();popup(mode);return}
  if(go==='paint'){opt.car=+id;save();popup(mode);return}
- if(go==='again'){books['stars-'+opt.track]=0;save();start();return}
+ if(go==='again'){books['v6-stars-'+opt.track]=0;save();start();return}
  if(go==='sound'){update('sound');sound.effect('click');return}
  if(mode==='photo'){
   if(go==='out'||go==='in')zoom(go==='out'?.61:-.61)
@@ -201,7 +203,12 @@ document.addEventListener('input',e=>{
  if(k){opt[k]=+e.target.value;opt.sound=true;sound.volume();refresh();save()}
 })
 document.addEventListener('change',e=>{
- if(e.target.id==='destination'){opt.track=Number(e.target.value);save();refresh();popup(mode)}
+ if(e.target.id==='destination'){opt.track=Number(e.target.value);opt.section=0;save();refresh();popup(mode)}
+ if(e.target.id==='sections'){
+  opt.section=Number(e.target.value);save()
+  const top=$('card').scrollTop
+  popup(mode);$('card').scrollTop=top;$('sections').focus({preventScroll:true})
+ }
  if(e.target.dataset.setting)popup(mode)
 })
 document.addEventListener('pointerdown',e=>{
@@ -286,7 +293,7 @@ function drawHud(dt){
   hud.classList.toggle('turbo',p.boost>0)
   $('pos').textContent=race.order.indexOf(p)+1
   const surface=p.surface||race.track.ground(p.s,p.l)
-  $('sector').textContent=({grass:'Газон',ice:'Морозильник',keys:'Пианино',wet:'Мокрая палуба',fast:'Попутная лента',slow:'Встречная лента',sand:'Рыхлый песок',water:'Мелководье',bridge:'Верхний путь',slick:'Скользкий пол'})[surface]||race.track.zone(p.s).title
+  $('sector').textContent=({grass:'Газон',ice:'Морозильник',keys:'Пианино',pitch:'Баскетбольная площадка',gravel:'Гравий',dirt:'Грунт',rug:'Мягкий ковёр',wet:'Мокрая полоса',fast:'Попутная лента',slow:'Встречная лента',sand:'Рыхлый песок',water:'Мелководье',bridge:'Верхний путь',slick:'Скользкий пол'})[surface]||race.track.zone(p.s).title
   const target=race.free?race.stars.filter(a=>!a.found).sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0]:race.track.checkpoints?.[p.next]
   $('pointer').hidden=!target
   if(target){

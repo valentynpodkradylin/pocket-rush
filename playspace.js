@@ -113,7 +113,7 @@ function blocks(g,t){
   for(let i=0;i<n;i++)box(b,palette[(Math.floor(s)+i)%6],0,(i+.5)*h/n,0,t.half(s)*1.74,h/n-.06,6.9)
  }
  for(let j=0;j<14;j++){
-  const k=group(g,-117,-8,21-j*7,pi*-.5)
+  const k=group(g,-180,-8,21-j*7,pi*-.5)
   for(let i=0;i<5+j%5;i++){
    box(k,palette[(i+j)%6],0,i*3.3,0,6.95,3.28,6.5)
    for(let sign of [-1,1])cyl(k,palette[(i+j)%6],sign*1.7,i*3.3+1.81,0,1,.54,10)

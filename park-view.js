@@ -5,7 +5,7 @@ import {group,mesh,box,cyl,ring,label,flat,batch,sphere,panel} from './model.js'
 import {prop,masonry} from './miniatures.js'
 import {artKit,bridge,balloons,tree,flagline} from './store.js'
 import {paving} from './paving.js'
-import {trainX,clamp,delta} from './sim.js'
+import {clamp,delta} from './sim.js'
 const pi=Math.PI,white=0xfff4d5,navy=0x152843,amber=0xffbf22,oak=0x99593a
 function bright(color,intensity){
  const m=flat(color)
@@ -24,110 +24,15 @@ function perimeter(g,t,art){
  }
  for(let i=0;i<4;i++){
   const axis=i%2===0
-  const a=axis?113:100,d=axis?100:113,r=group(g,0,0,0,i*pi/2)
-  if(t.inside&&k!=='glass'){
-   const color={shop:0xa6c1ca,orbit:0x141635,gallery:0xd09d6f,play:0x3076ad}[k]
-   box(r,color,0,high/2-2,-d,a*2+2,high+5,1)
-   for(let y of [1,10,29])box(r,k==='orbit'?0x3d2193:0xffecae,0,y,-d+.6,2*a,.73,.47)
-   for(let j=-5;j<=5;j++){
-    if(k==='orbit'){
-     for(let n=0;n<36;n++)box(r,flat(n%2?0x91ecff:white),j*19+9*Math.cos(n*13+j),3+(n*5+j+56)%29,-d+.54,.19,.19,.18)
-    }else{
-     box(r,flat(k==='shop'?0xd4eefc:0xffdfaa),j*18.3,20,-d+.51,14.7,13,.36)
-     box(r,white,j*18.3,20,-d+.91,.47,13,.36)
-     box(r,white,j*18.3,20,-d+.91,14.7,.47,.36)
-    }
-   }
-  }else if(t.ship){
-   for(let j=-a;j<a;j+=4){
-    const top=t.terrain(0,axis?(i?-1:1)*-d:(i===1?-j:j))
-    box(r,white,j+2,top-3.6,-d,4.03,8,.63)
-    box(r,white,j,top+2.1,-d,.18,4.7,.18)
-    for(let y of [1.3,4.2])box(r,white,j+2,top+y,-d,4.04,.15,.16)
-   }
-   for(let j=-a+7;j<=a;j+=19){
-    box(r,navy,j,7.52,-d,.32,13,.32)
-    cyl(r,bright(0xffbd55,t.storm?7.4:1.68),j,14,-d,.86,1.73,10)
-    cyl(r,navy,j,15,-d,1.2,.78,10,.22)
-   }
-  }else if(k==='west'){
-   for(let j=-a;j<=a;j+=13)cyl(r,0xb15734,j,3,-d-2,9,15+12*Math.sin(j*17)**2,7,.53)
-  }else if(k==='glass'){
-   for(let j=-a;j<=a;j+=12)box(r,0x366861,j,18,-d,.59,44,.62)
-   for(let y of [1,19,36])box(r,white,0,y,-d,2*a,.46,.72)
-  }else{
+  const a=axis?t.bounds.x:t.bounds.z,d=axis?t.bounds.z:t.bounds.x,r=group(g,0,0,0,i*pi/2)
+  {
    for(let j=-a;j<a;j+=3.1)box(r,cedar(),j,3.13,-d,3.01,13,.52)
    for(let y of [3,7])box(r,oak,0,y,-d+.3,2*a,.74,.56)
-   for(let j=-4;j<=4;j++){
+   for(let j=-5;j<=5;j++){
     let house=group(r,j*46,-3,-d-22)
     prop(house,{kind:'house',variant:j+5},t,art)
    }
   }
- }
- if(t.inside){
-  if(k!=='glass')box(g,flat(k==='orbit'?0x121337:k==='gallery'?0xecc6a0:0xb7c6d1),0,high,0,228,.78,202)
-  for(let z=-99;z<=100;z+=15){
-   const y=high-.86
-   box(g,0x465761,0,y,z,226,1,1.14)
-   if(k==='glass'){
-    for(let x=-108;x<=113;x+=12)box(g,white,x,y+.12,z,.36,.62,16)
-   }else for(let x=-90;x<=90;x+=30)box(g,bright(k==='orbit'?0x5427bd:0xfffbd3,3.1),x,y-.64,z,22,.54,1.61)
-  }
- }
- if(t.ship){
-  for(let sign of [-1,1]){
-   const b=group(g,0,0,sign*109)
-   for(let j=0;j<3;j++){
-    const y=j*8+4,w=120-j*16
-    box(b,white,0,y,0,w,8,15)
-    box(b,navy,0,y,0,w+.4,4.2,15.4)
-    for(let x=-w/2+1;x<w/2;x+=4.9){
-     box(b,t.storm?bright(0xffad49,1.1+1.64*Math.cos(x*.99+j)**2):flat(0x4288b1),x,y,0,3.4,3.27,15.61)
-     box(b,navy,x,y,0,.16,3.45,15.71)
-     box(b,navy,x,y+.71,0,3.53,.16,15.74)
-    }
-   }
-  }
- }
-}
-function animated(world,t,movers){
- if(t.theme==='play'){
-  for(let n=0;n<4;n++){
-   const b=group(world,0,0,3),color=[0xe93427,0x137acf,0xffc525,0x209e51][n]
-   box(b,color,0,2,0,8,1.61,4.46)
-   if(n===0){
-    cyl(b,navy,1.32,4,0,1.73,5.12,14).rotation.z=pi/2
-    cyl(b,navy,2.37,6.18,0,.65,2.16,10,1.53)
-    box(b,color,-2.3,5,0,3.47,5,4.22)
-    sphere(b,flat(white),4.17,4.1,0,.67)
-   }else for(let j of [-2.47,0,2.47]){
-    box(b,color,j,4.4,0,2.58,4.47,4.53)
-    box(b,0x91edf8,j,4.93,0,1.85,2.22,4.62)
-   }
-   box(b,navy,n===0?-2.37:0,n===0?7.54:6.72,0,n===0?4.56:8.5,.66,5)
-   for(let x of [-2.46,2.46])for(let i of [-1,1]){
-    cyl(b,navy,x,1.22,i*1.81,1.22,1.1,14).rotation.x=pi/2
-    cyl(b,amber,x,1.22,i*2.36,.66,.22,14).rotation.x=pi/2
-   }
-  batch(b);movers.push((time,p)=>{b.position.x=trainX(time,n);b.visible=Math.abs(b.position.x-p.x)>6||Math.abs(p.z-3)>2.4})
-  }
- }
- if(t.theme==='west')for(let i=0;i<11;i++){
-  const b=group(world)
-  for(let j=0;j<12;j++)ring(b,0x875225,0,0,0,1.19+j*.046,.069,8).rotation.set(j*2.3,j,j*.47)
-  batch(b)
-  movers.push(time=>{
-   const x=(time*7+i*31)%220-110,z=-61+i*15+Math.sin(time+i)*5
-   b.rotation.z=-time*3;b.position.set(x,t.terrain(x,z)+1.55+.27*Math.sin(time*6),z)
-  })
- }
- if(t.storm){
-  const b=group(world),mat=flat(0xabcdfc,{transparent:true,opacity:.48,depthWrite:false})
-  for(let i=0;i<1200;i++)box(b,mat,((i*17.31)%51)-25,i*5.571%24-12,(i*3.66%46)-23,.021,1.1+i%4*.33,.021).rotation.z=-.29
-  batch(b)
-  movers.push((time,p)=>{
-   b.position.set(p.x+2.6-(time*10)%5,p.y+10-(time*33)%16,p.z)
-  })
  }
 }
 function guides(world,t){
@@ -207,7 +112,7 @@ export function park(world,t,img,asphalt){
  perimeter(frame,t,art)
  launches(frame,t)
  batch(frame)
- animated(world,t,movers)
+
  const chunks=new Map()
  for(let o of t.objects){
   const key=Math.floor(o.x/40)+','+Math.floor(o.z/40)
