@@ -59,3 +59,13 @@ for(let track of courses.slice(0,3)){
  console.log(track.name,'meshes/tris',total,'chunks',chunks.length,'surfaces',Array.from(surfaces))
  assert(surfaces.size>=3&&chunks.length>20)
 }
+
+const {park}=await import('./park-view.js')
+for(const t of courses.filter(c=>c.open)){
+ const root=group(),floor=makeFloor(null)
+ const stage=park(root,t,{},floor)
+ const layout=check(root)
+ assert(stage.floor.geometry.attributes.position.count>20000)
+ assert(layout[1]>100000)
+ console.log(t.name,'parks meshes/tris',layout)
+}

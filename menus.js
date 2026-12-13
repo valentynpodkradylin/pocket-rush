@@ -46,8 +46,8 @@ export function menu(screen,o,books,r,gl){
  }
  if(screen==='settings')win('Настройки',
   choice('Звук','sound',o.sound?'Вкл.':'Выкл.')+volume('Музыка','music',o.music)+volume('Эффекты','fx',o.fx)+
-  choice('Камера','cam',o.cam?'Высокая':'Низкая')+choice('Графика','quality',['Авто','Отражения','Экономия'][o.quality])+
-  choice('Молнии','calm',o.calm?'Выкл.':'Вкл.')+button('back','Готово',true))
+  choice('Камера','cam',o.cam?'Высокая':'Низкая')+choice('Графика','quality',['Авто','Ультра','Экономия','Высокая'][o.quality])+
+  choice('Вспышки','calm',o.calm?'Выкл.':'Вкл.')+button('back','Готово',true))
  if(screen==='track')win('Выбор трассы',tracks(o.track,false)+
   (courses[o.track].arena?row('Режим','Трюки'):choice('Режим','event',o.free?'Прогулка':o.solo?'На время':'Гонка'))+
   (o.free||courses[o.track].arena?'<p>Без таймера и соперников. Соберите 5 звёзд. Для бочки в прыжке удерживайте ручник и поворачивайте.</p>':choice('Дистанция','laps',laps(o.laps))+(o.solo?'':choice('Соперники','level',level[o.level])))+button('start','На старт',true))
@@ -60,7 +60,7 @@ export function menu(screen,o,books,r,gl){
  if(screen==='help'){
   const touch=matchMedia('(pointer:coarse),(max-width:740px)').matches
   win('Управление',touch?'<p>Слева — руль, справа — газ и тормоз. Удерживайте тормоз для заднего хода. Для заноса зажмите «Дрифт» в повороте. Нажмите на бонус или «Нитро», чтобы применить его. Круглая стрелка вернёт машинку на трассу.</p>':
-   row('Газ и тормоз / назад','W S  /  ↑ ↓')+row('Руль','A D  /  ← →')+row('Ручник для заноса','Shift')+row('Бонус / нитро','Пробел / E')+row('Возврат на трассу','R')+row('Камера / взгляд назад','C  /  V')+row('Пауза','Esc') )
+   row('Газ и тормоз / назад','W S  /  ↑ ↓')+row('Руль','A D  /  ← →')+row('Ручник для заноса','Shift')+row('Бонус / нитро','Пробел / E')+row('Возврат на трассу','R')+row('Камера / взгляд назад','C  /  V')+row('Фоторежим','F')+row('Пауза','Esc') )
  const tips=[
    'Вентиляторы подбрасывают машину и заряжают нитро. На складе держитесь зелёной ленты слева, оранжевая лента движется навстречу.',
    'На крышах ловите воздушные потоки над вентиляторами. В паркинге сцепление слабее, тормозите до поворота.',
@@ -68,7 +68,7 @@ export function menu(screen,o,books,r,gl){
   ]
   $('card').insertAdjacentHTML('beforeend','<h3>'+courses[o.track].name+'</h3><p>'+(courses[o.track].hint||'На развилке голубые стрелки ведут к ускорителю наверху, жёлтые — к трамплину внизу. '+tips[o.track])+'</p><p>В гонке следуйте за стрелкой и проезжайте через голубые ворота по порядку. В прогулке ищите звёзды. Каждый заряд нитро даёт рывок на 1,55 с. Собирайте голубые батарейки, проходите повороты в заносе и приземляйтесь после прыжков, чтобы пополнить запас.</p><h3>Бонусы</h3><div class="helpgrid">'+['Турбо|Короткое ускорение','Импульс|Разворачивает соперников рядом','Масло|Скользкое пятно позади','Щит|6 секунд защиты от бонусов','Прыжок|Подбрасывает машинку','Магнит|Собирает кубы и батарейки в течение 7 секунд'].map((s,i)=>'<div>'+icon(power[i])+'<span>'+s.split('|').join('<small>')+'</small></span></div>').join('')+'</div>'+button('back','Понятно',true))
  }
- if(screen==='pause')win('Пауза',button('resume','Продолжить',true)+button('start','Заново')+(r.free&&r.stars.every(v=>v.found)?button('again','Собрать звёзды снова'):'')+button('settings','Настройки')+button('help','Управление')+button('home','Главное меню'),'resume')
+ if(screen==='pause')win('Пауза',button('resume','Продолжить',true)+button('photo','Фоторежим')+button('start','Заново')+(r.free&&r.stars.every(v=>v.found)?button('again','Собрать звёзды снова'):'')+button('settings','Настройки')+button('help','Управление')+button('home','Главное меню'),'resume')
  if(screen==='finish'){
   const p=r.player,place=r.order.indexOf(p)+1
   const record=!best.length||best[0].time>p.finish

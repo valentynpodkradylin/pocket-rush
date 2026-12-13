@@ -66,9 +66,13 @@ function update(k,dir=1){
   const v=((opt.free?2:opt.solo?1:0)+dir+3)%3
   opt.free=v===2;opt.solo=v===1
  }
+ else if(k==='quality'){
+  const order=[0,1,3,2]
+  opt.quality=order[(order.indexOf(opt.quality)+dir+4)%4]
+ }
  else if(k==='laps')opt.laps=[1,3,5][([1,3,5].indexOf(opt.laps)+dir+3)%3]
  else{
-  let n={track:courses.length,car:cars.length,cam:2,level:3,quality:3}[k]
+  let n={track:courses.length,car:cars.length,cam:2,level:3}[k]
   opt[k]=(opt[k]+n+dir)%n
  }
  sound.volume();refresh();save()
@@ -106,7 +110,7 @@ async function start(){
  unpress();mode='loading'
  $('veil').hidden=true;$('loading').hidden=false
  try{
-  await Promise.all([atlas.decode(),document.fonts.load('18px Exo'),new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))])
+  await Promise.all([...Array.from(document.querySelectorAll('.scan'),e=>e.decode()),atlas.decode(),document.fonts.load('18px Exo'),new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))])
   if(!view)view=new View(gl)
   gl.className='';document.body.appendChild(gl)
   race=new Race({...opt,found:found()},fx);view.setup(race,atlas)
@@ -136,6 +140,40 @@ async function full(){
   else await(doc.requestFullscreen||doc.webkitRequestFullscreen).call(doc)
  }catch{document.querySelector('[data-go="full"]').hidden=true}
 }
+let photoReturn,drag,photoTick
+function shoot(){
+ if(mode!=='photo')return
+ view.render(race,0,{...opt,quality:opt.quality===1?1:3})
+}
+function photo(){
+ if(!['pause','race'].includes(mode))return
+ photoReturn=mode
+ if(mode==='race')pause()
+ mode='photo';unpress();hud.hidden=$('veil').hidden=true
+ $('lens').hidden=false;gl.className='orbit'
+ view.photo={yaw:2.41,pitch:.19,distance:innerHeight>innerWidth?6.5:5.45,blur:true}
+ $('lens').querySelector('[data-go="blur"]').setAttribute('aria-pressed','true')
+ shoot()
+}
+function closePhoto(){
+ drag=null;cancelAnimationFrame(photoTick);view.photo=null
+ $('lens').hidden=true;gl.className='';hud.hidden=false
+ view.resize()
+ if(photoReturn==='race')resume()
+ else{view.render(race,0,opt);popup('pause')}
+}
+function zoom(amount){
+ view.photo.distance=clamp(view.photo.distance+amount,3.19,13.6)
+ shoot()
+}
+function snap(){
+ shoot()
+ const link=document.createElement('a')
+ link.download='Pocket-Rush-'+(race.track.id+1)+'-'+race.player.spec.name+'.png'
+ link.href=gl.toDataURL('image/png')
+ link.click()
+}
+gl.addEventListener('wheel',e=>{if(mode==='photo'){e.preventDefault();zoom(Math.sign(e.deltaY)*.46)}},{passive:false})
 function handle(e){
  const b=e.target.closest('[data-go]')
  if(!b||mode==='loading')return
@@ -147,7 +185,14 @@ function handle(e){
  if(go==='paint'){opt.car=+id;save();popup(mode);return}
  if(go==='again'){books['stars-'+opt.track]=0;save();start();return}
  if(go==='sound'){update('sound');sound.effect('click');return}
- const act={back,home,start,full,pause,resume,use,nitro,reset}
+ if(mode==='photo'){
+  if(go==='out'||go==='in')zoom(go==='out'?.61:-.61)
+  if(go==='blur'){view.photo.blur=!view.photo.blur;b.setAttribute('aria-pressed',String(view.photo.blur));shoot()}
+  if(go==='snap')snap()
+  if(go==='closePhoto')closePhoto()
+  return
+ }
+ const act={back,home,start,full,pause,resume,use,nitro,reset,photo}
  act[go]?.()
 }
 document.addEventListener('click',handle)
@@ -161,15 +206,25 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('pointerdown',e=>{
  sound.start()
+ if(mode==='photo'&&e.target===gl){
+  gl.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId}
+ }
  if(mode==='garage'&&e.target===gl){grab=e.clientX;gl.setPointerCapture(e.pointerId)}
  const b=e.target.closest('[data-key]')
  if(!b||mode!=='race')return
  e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('press');pointers.set(e.pointerId,b)
 })
 document.addEventListener('pointermove',e=>{
+ if(mode==='photo'&&drag?.id===e.pointerId){
+  view.photo.yaw-=(e.clientX-drag.x)*.009
+  view.photo.pitch=clamp(view.photo.pitch+(e.clientY-drag.y)*.007,-.016,1.29)
+  drag.x=e.clientX;drag.y=e.clientY
+  cancelAnimationFrame(photoTick);photoTick=requestAnimationFrame(shoot)
+ }
  if(mode==='garage'&&grab!=null){angle+=(e.clientX-grab)*.017;grab=e.clientX}
 })
 function release(e){
+ if(drag?.id===e.pointerId)drag=null
  grab=null
  let b=pointers.get(e.pointerId)
  if(b){pointers.delete(e.pointerId);b.classList.remove('press')}
@@ -189,6 +244,11 @@ window.addEventListener('keydown',e=>{
  if((k==='Enter'||k==='Space')&&e.target.closest?.('button')&&mode!=='race')return
  if(['Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Enter'].includes(k))e.preventDefault()
  if(e.repeat)return
+ if(mode==='photo'){
+  if(['Escape','KeyF','KeyP'].includes(k))closePhoto()
+  return
+ }
+ if(k==='KeyF'){photo();return}
  keys.add(k)
  if(k==='Escape'||k==='KeyP'){
   if(mode==='race')pause()
@@ -214,7 +274,7 @@ document.addEventListener('visibilitychange',()=>{
  active=!document.hidden
  if(!active){pause();sound.ctx?.suspend()}else sound.ctx?.resume()
 })
-window.addEventListener('resize',()=>{view?.resize();if(mode==='pause')view.render(race,0,opt)})
+window.addEventListener('resize',()=>{view?.resize();if(mode==='photo')shoot();if(mode==='pause')view.render(race,0,opt)})
 function drawHud(dt){
  const p=race.player
  let n=Math.ceil(countdown)

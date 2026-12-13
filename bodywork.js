@@ -14,10 +14,11 @@ const palettes=[
 ]
 const trims=palettes.map(p=>parseInt(p[0].slice(1),16))
 const sides=[-1,1]
-const pbr=(color,roughness=.26,metalness=.38,opts={})=>new T.MeshStandardMaterial({color,roughness,metalness,envMapIntensity:.88,...opts})
+const pbr=(color,roughness=.26,metalness=.38,opts={})=>new T.MeshPhysicalMaterial({color,roughness,metalness,envMapIntensity:1.18,clearcoat:metalness<.5?.63:0,clearcoatRoughness:.118,...opts})
 const steel=pbr(0x8f99a2,.24,.89),alloy=pbr(0xd8dbe3,.2,.79),carbon=pbr(0x202430,.38,.48)
 const glass=pbr(0x162534,.105,.64,{side:T.DoubleSide,envMapIntensity:1.44})
 const signal=flat(0xff2718),day=flat(0xffecbc)
+signal.color.multiplyScalar(6.25);day.color.multiplyScalar(4.7)
 export function studio(){
  const env=texture(1024,512,(c,w,h)=>{
   let sky=c.createLinearGradient(0,0,0,h)
@@ -389,6 +390,13 @@ function buggy(g,m,open){
   cyl(g,steel,.239*i,.509,1.088,.108,.193,16).rotation.z=pi/2
   cyl(g,carbon,.239*i,.507,1.091,.089,.21,13).rotation.z=pi/2
   box(g,signal,.197*i,.668,.838,.11,.039,.061)
+  const pod=group(g,i*.351,.371,-1.168)
+  box(pod,carbon,0,0,0,.237,.176,.178,.046)
+  cyl(pod,alloy,0,0,-.079,.083,.064,16).rotation.x=pi/2
+  cyl(pod,day,0,0,-.116,.063,.019,16).rotation.x=pi/2
+  box(pod,black,0,-.095,0,.091,.055,.098)
+  box(g,carbon,.252*i,.527,1.204,.188,.102,.129,.024)
+  box(g,signal,.252*i,.527,1.273,.145,.065,.024,.009)
   bar(g,body,[.197*i,.795,.75],[.135*i,1.044,1.071],.028)
   cyl(g,black,.257*i,.549,-.605,.043,.123,9)
   ring(g,steel,.257*i,.618,-.605,.043,.008,14).rotation.x=pi/2

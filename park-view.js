@@ -1,3 +1,5 @@
+import {greenery} from './greenery.js'
+import {cedar} from './craft.js'
 import * as T from 'three'
 import {group,mesh,box,cyl,ring,label,flat,batch,sphere,panel} from './model.js'
 import {prop,masonry} from './miniatures.js'
@@ -5,6 +7,11 @@ import {artKit,bridge,balloons,tree,flagline} from './store.js'
 import {paving} from './paving.js'
 import {trainX,clamp,delta} from './sim.js'
 const pi=Math.PI,white=0xfff4d5,navy=0x152843,amber=0xffbf22,oak=0x99593a
+function bright(color,intensity){
+ const m=flat(color)
+ m.color.multiplyScalar(intensity)
+ return m
+}
 function perimeter(g,t,art){
  const k=t.theme,high=k==='gallery'?31:35
  if(t.hose){
@@ -14,12 +21,6 @@ function perimeter(g,t,art){
    cyl(b,0x15964c,0,0,0,.26,.63,9).rotation.z=pi/2
   }
   for(let i=0;i<4;i++)ring(g,0x158441,t.hose.x-15,.27+i*.44,t.hose.at(t.hose.x-13),2.7,.26,22).rotation.x=pi/2
- }
- if(t.main==='grass')for(let i=0;i<1640;i++){
-  const x=(i*47.112)%221-110,z=(i*21.318%194)-97
-  if(t.material(x,z)!=='grass')continue
-  const b=group(g,x,t.terrain(x,z),z,i*.74)
-  for(let j=-1;j<=1;j++)cyl(b,j?0x649527:0x91b93c,j*.22,.37,0,.099,1.11+.2*Math.sin(i),3,0).rotation.z=-j*.36
  }
  for(let i=0;i<4;i++){
   const axis=i%2===0
@@ -46,7 +47,7 @@ function perimeter(g,t,art){
    }
    for(let j=-a+7;j<=a;j+=19){
     box(r,navy,j,7.52,-d,.32,13,.32)
-    cyl(r,flat(0xffc861),j,14,-d,.86,1.73,10)
+    cyl(r,bright(0xffbd55,t.storm?7.4:1.68),j,14,-d,.86,1.73,10)
     cyl(r,navy,j,15,-d,1.2,.78,10,.22)
    }
   }else if(k==='west'){
@@ -55,7 +56,7 @@ function perimeter(g,t,art){
    for(let j=-a;j<=a;j+=12)box(r,0x366861,j,18,-d,.59,44,.62)
    for(let y of [1,19,36])box(r,white,0,y,-d,2*a,.46,.72)
   }else{
-   for(let j=-a;j<a;j+=3.1)box(r,j%2?0xc88851:0xd39861,j,3.13,-d,3.01,13,.52)
+   for(let j=-a;j<a;j+=3.1)box(r,cedar(),j,3.13,-d,3.01,13,.52)
    for(let y of [3,7])box(r,oak,0,y,-d+.3,2*a,.74,.56)
    for(let j=-4;j<=4;j++){
     let house=group(r,j*46,-3,-d-22)
@@ -64,13 +65,13 @@ function perimeter(g,t,art){
   }
  }
  if(t.inside){
-  if(k!=='glass')box(g,k==='orbit'?0x121337:k==='gallery'?0xecc6a0:0xb7c6d1,0,high,0,228,.78,202)
+  if(k!=='glass')box(g,flat(k==='orbit'?0x121337:k==='gallery'?0xecc6a0:0xb7c6d1),0,high,0,228,.78,202)
   for(let z=-99;z<=100;z+=15){
    const y=high-.86
    box(g,0x465761,0,y,z,226,1,1.14)
    if(k==='glass'){
     for(let x=-108;x<=113;x+=12)box(g,white,x,y+.12,z,.36,.62,16)
-   }else for(let x=-90;x<=90;x+=30)box(g,flat(k==='orbit'?0x5427bd:0xfffbd3),x,y-.64,z,22,.54,1.61)
+   }else for(let x=-90;x<=90;x+=30)box(g,bright(k==='orbit'?0x5427bd:0xfffbd3,3.1),x,y-.64,z,22,.54,1.61)
   }
  }
  if(t.ship){
@@ -80,7 +81,11 @@ function perimeter(g,t,art){
     const y=j*8+4,w=120-j*16
     box(b,white,0,y,0,w,8,15)
     box(b,navy,0,y,0,w+.4,4.2,15.4)
-    for(let x=-w/2+1;x<w/2;x+=4.9)box(b,flat(t.storm?0xffb142:0x4288b1),x,y,0,3.4,3.27,15.61)
+    for(let x=-w/2+1;x<w/2;x+=4.9){
+     box(b,t.storm?bright(0xffad49,1.1+1.64*Math.cos(x*.99+j)**2):flat(0x4288b1),x,y,0,3.4,3.27,15.61)
+     box(b,navy,x,y,0,.16,3.45,15.71)
+     box(b,navy,x,y+.71,0,3.53,.16,15.74)
+    }
    }
   }
  }
@@ -141,7 +146,7 @@ function guides(world,t){
  bridge(gate)
  const check=group(world)
  for(let sign of [-1,1]){
-  box(check,flat(0x22efff),sign*7.5,2.3,0,.12,4.8,.15)
+  box(check,bright(0x22efff,2.25),sign*7.5,2.3,0,.12,4.8,.15)
   for(let i=0;i<3;i++)box(check,flat(white),sign*7.5,i*1.36+1,0,.146,.49,.19)
  }
  for(let sign of [-1,1]){
@@ -196,7 +201,7 @@ export function collectibles(world,t){
 }
 export function park(world,t,img,asphalt){
  const floor=paving(world,t,asphalt),movers=[],art=artKit(img),sections=[]
- const frame=group(world)
+ const frame=group(world),leaves=greenery(world,t,asphalt.uniforms.time)
  art.bricks=masonry()
  movers.root=group(world)
  perimeter(frame,t,art)
@@ -216,7 +221,8 @@ export function park(world,t,img,asphalt){
   sections.push({x,z,g})
  }
  const {check,arrows,flags}=guides(world,t)
- return {floor,sections,animate(r,time){
+ return {floor,sections,animate(r,time,quality){
+  leaves?.(r.player,quality)
   for(const update of movers)update(time,r.player)
   arrows.visible=flags.visible=check.visible=!r.free
   const v=t.checkpoints[r.player.next]

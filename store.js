@@ -138,7 +138,7 @@ function flagline(g,span,lift){
 }
 
 const cyan=0x29ecff,pink=0xff4491,leaf=0x29855c
-const glow=col=>flat(col)
+const glow=col=>{const m=flat(col);m.color.multiplyScalar(2.5);return m}
 function tree(g,x,z,palm=false){
  let t=group(g,x,0,z)
  const h=palm?6.3+3*random():5+2*random()

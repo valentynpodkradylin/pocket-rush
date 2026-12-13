@@ -223,3 +223,12 @@ nav .race:not(.gold){height:min(7.65vh,5.74vw)}
  #card[data-screen=garage] .row{padding:.31em 0}
  #card[data-screen=garage] .chips{margin:.5em 0}
 }
+#lens{position:fixed;left:0;right:0;bottom:var(--safeB);z-index:11;text-align:center;pointer-events:none}
+#lens span{display:block;margin-top:9px;font:italic 900 13px Exo;text-shadow:0 1px 3px #001327}
+.lensTools{display:inline-flex;pointer-events:auto;gap:3px;padding:4px;background:#051326da;border:1px solid #b2d4ff52;border-radius:13px;box-shadow:0 7px 27px #07132161}
+.lensTools button{background:#284362;border-radius:9px;padding:0 clamp(7px,1.4vw,20px);font:italic 900 clamp(11px,3.4vw,16px) Exo;height:clamp(36px,7vh,48px)}
+.lensTools button[aria-pressed=true]{background:#1272a3}
+.lensTools button:last-child{color:#07152d;background:#ffd62b}
+.lensTools button:nth-child(2),.lensTools button:nth-child(3){min-width:34px;font-size:20px}
+#gl.orbit{cursor:grab;touch-action:none}
+#gl.orbit:active{cursor:grabbing}

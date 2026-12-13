@@ -1,11 +1,12 @@
+import {daylight,sunVector,evening} from './daylight.js'
 import * as T from 'three'
 import {group,box,cyl,sphere,mesh,flat,label,batch} from './model.js'
 const pi=Math.PI,glow=c=>flat(c),tau=pi*2
 // Keep the sky at infinity, while the silhouettes and buildings move in parallax.
-function atmosphere(world,night){
+function atmosphere(world,night,t){
  const dome=new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
-  uniforms:{night:{value:+night}},
+  uniforms:{night:{value:+!!night},sun:{value:sunVector(t)},hdr:{value:daylight(t)},evening:{value:+evening(t)},storm:{value:+!!t.storm}},
   vertexShader:`
    varying vec3 ray;
    void main(){
@@ -14,7 +15,7 @@ function atmosphere(world,night){
     gl_Position=clip.xyww;
    }`,
   fragmentShader:`
-   varying vec3 ray;uniform float night;
+   varying vec3 ray;uniform float night,storm,evening;uniform vec3 sun;uniform sampler2D hdr;
    float hash(vec2 p){return fract(sin(dot(p,vec2(43.1,77.17)))*43758.5453);}
    float noise(vec2 p){
     vec2 q=floor(p),a=fract(p);a=a*a*(3.-2.*a);
@@ -23,7 +24,7 @@ function atmosphere(world,night){
    void main(){
     vec3 n=normalize(ray);
     float h=clamp(n.y,0.,1.);
-    vec3 sun=normalize(vec3(.71,.34,-.58));
+
     float alignment=max(0.,dot(sun,n));
     vec3 sky=mix(vec3(.84,.934,1.),vec3(.047,.354,.93),smoothstep(-.02,.63,h));
     if(night>.5){
@@ -31,12 +32,27 @@ function atmosphere(world,night){
      vec2 uv=(n.xz/(.38+h))*163.;
      sky+=step(.995,hash(floor(uv)))*(1.-smoothstep(.02,.24,length(fract(uv)-.5)))*smoothstep(.04,.33,h);
     }else{
-     vec2 p=3.4*n.xz/max(.09,h);
-     float v=noise(p)+noise(2.2*p)*.47+noise(4.5*p)*.19;
-     sky=mix(sky,vec3(1.,.985,.947),.86*smoothstep(.92,1.21,v)*smoothstep(.055,.21,h));
+     float yaw=atan(n.z,n.x)-atan(sun.z,sun.x)+.627;
+     vec2 uv=vec2(fract(yaw*.159155+.5),.5+asin(min(.999,h))*.31831);
+     vec3 clouds=texture2D(hdr,uv).rgb;
+     float twilight=1.-smoothstep(.28,.62,sun.y);
+     vec3 warm=mix(vec3(1.72,1.02,.7),vec3(1.18,.54,.36),twilight);
+     vec3 zenith=vec3(.47,1.09,1.61)*clouds;
+     sky=mix(warm,zenith,smoothstep(-.07,.26,h));
+     if(evening>.5){
+      vec3 amberClouds=texture2D(hdr,vec2(uv.x,.503+asin(min(.999,h))*.291)).rgb;
+      sky=amberClouds*vec3(.72,.67,.79);
+      sky=mix(sky,vec3(.88,.64,.52),.25*(1.-smoothstep(0.,.17,h)));
+     }
+     sky+=vec3(1.,.64,.29)*pow(alignment,12.)*.67;
     }
-    sky+=vec3(1.,.81,.5)*pow(alignment,25.)*(night>.5?.13:.43);
-    sky+=vec3(1.,.97,.88)*(smoothstep(.9983,.99855,alignment)+.6*pow(alignment,260.));
+    if(storm>.5){
+     vec2 uv=vec2(.5+atan(n.z,n.x)*.159155,.558+asin(min(.999,h))*.31831);
+     float density=texture2D(hdr,uv).r;
+     sky=mix(vec3(.005,.012,.036),vec3(.21,.24,.32),smoothstep(.13,.66,density));
+     sky+=vec3(.42,.09,.053)*pow(1.-h,9.);
+    }
+    sky+=(1.-storm)*(night>.5?vec3(.27,.48,.84):vec3(1.,.8,.51))*(10.*smoothstep(.99955,.9998,alignment)+1.4*pow(alignment,525.));
     gl_FragColor=vec4(sky,1.);
     #include <colorspace_fragment>
    }`})
@@ -145,7 +161,7 @@ export function horizon(world,t,time){
  const night=t.id===1||t.night,sea=t.id===2||t.ship,g=group(world)
  let seed=5832
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
- atmosphere(world,night)
+ atmosphere(world,night,t)
  if(sea){ocean(world,time,t.storm);if(!t.ship)islands(g,rnd)}
  else{
   box(g,glow(night?0x191932:0x64a660),0,-9.5,0,680,1,680)
@@ -159,7 +175,14 @@ export function horizon(world,t,time){
      cyl(b,0xef9e56,0,h-12,z,15,3,8,1.02)
     }else if(!t.inside||t.theme==='glass'){
      sphere(b,0x598c70,0,-8,z-32,41,rnd()*40+23,39)
-     for(let j=-1;j<2;j++)sphere(b,j===1?0x619434:0x347541,j*7,4,z+10,8,12+rnd()*11,8)
+     for(let j=-1;j<2;j++){
+      const x=j*8,h=8+10*rnd()
+      cyl(b,0x69503f,x,2,z+13,1.22,h*1.48,7,.6)
+      for(let m=0;m<6;m++){
+       const az=2.4*m
+       sphere(b,[0x315633,0x578244,0x4a7336,0x2d572c,0x406f35,0x628348][m],x+Math.cos(az)*4,h+Math.sin(m*5)*3,z+11+Math.sin(az)*4,5+rnd()*3,4+rnd()*4,5)
+      }
+     }
     }
    }
   }else if(night)city(g,rnd)

@@ -1,3 +1,4 @@
+import {surfaceShader,shadowVertex,surfaceUniforms} from './surfacing.js'
 import * as T from 'three'
 import {group,mesh,panel,box,flat,batch,label} from './model.js'
 import {delta} from './courses.js'
@@ -13,18 +14,20 @@ export const indoors=key=>!!interiors[key]
 export function makeFloor(ref){
  return new T.ShaderMaterial({
  side:T.DoubleSide,
- uniforms:{reflection:{value:ref},size:{value:new T.Vector2()},reflect:{value:1},fogCol:{value:new T.Color()},planeY:{value:0},time:{value:0},fogDensity:{value:.008},belt:{value:new T.Vector2(-1,-1)}},
+ lights:true,uniforms:{...surfaceUniforms(),reflection:{value:ref},size:{value:new T.Vector2()},reflect:{value:1},fogCol:{value:new T.Color()},planeY:{value:0},time:{value:0},fogDensity:{value:.008},belt:{value:new T.Vector2(-1,-1)}},
  vertexShader:`
+ ${shadowVertex}
  attribute float surface;attribute float span;varying float rail;
  varying vec3 world;varying vec2 grid;varying float kind;
  void main(){
-  world=position;grid=uv;kind=surface;rail=span;
+  floorCoord(position);world=position;grid=uv;kind=surface;rail=span;
   gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
  }`,
  fragmentShader:`
  varying vec3 world;varying vec2 grid;varying float kind;
  uniform sampler2D reflection;uniform vec2 size;uniform float reflect;uniform float planeY;uniform vec3 fogCol;
  uniform float time;uniform float fogDensity;uniform vec2 belt;varying float rail;
+ ${surfaceShader}
  float grain(vec2 p){return fract(sin(dot(p,vec2(41.3,289.7)))*4375.585);}
  float bar(float v,float d){return 1.-smoothstep(0.,d,abs(v));}
  void main(){
@@ -97,8 +100,9 @@ export function makeFloor(ref){
   }
   float lamp=pow(max(0.,1.-abs(sin(s*.375))),2.)*pow(max(0.,1.-abs(cos(x*.61))),3.);
   col=col*(.86+.14*sin(s*.397))+.17*lamp;
-  vec3 reflectionCol=texture2D(reflection,uv).rgb;
-  col=mix(col,reflectionCol,reflect*mir*bar(world.y-planeY,1.4));
+  float isRoad=(kind>1.5&&kind<3.5)?1.:0.;
+  float isWood=(kind>13.5||abs(kind-8.)<.1||abs(kind-4.)<.1)?1.:0.;
+  col=surfaceLight(col,world,uv,mir,isRoad,isWood,0.,abs(kind-9.)<.1?1.:0.,0.,abs(kind-3.)<.1?.4:0.,time);
   col*=1.-.4*smoothstep(rail-.97,rail+.02,l);
   if(l>rail-.56&&l<rail-.42&&kind<12.5)col=kind>5.5?vec3(.135,.9,.94):vec3(1.,.64,.055);
   gl_FragColor=vec4(mix(col,fogCol,1.-exp(-fogDensity*fogDensity*d*d)),1.);

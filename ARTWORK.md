@@ -1,5 +1,22 @@
 # Pocket Rush
 
+## Материалы и освещение
+
+Сборка включает следующие исходные файлы из библиотеки [Poly Haven](https://polyhaven.com/). Все перечисленные ниже материалы доступны по [CC0](https://polyhaven.com/license). При запуске игры загрузки с внешних сайтов не требуются.
+
+| Источник | Встроенные файлы | Применение |
+| --- | --- | --- |
+| [Worn Asphalt](https://polyhaven.com/a/worn_asphalt) | worn_asphalt_diff_1k.jpg и worn_asphalt_nor_gl_1k.jpg | Цвет и рельеф дорожного покрытия |
+| [Sparse Grass](https://polyhaven.com/a/sparse_grass) | sparse_grass_diff_1k.jpg | Газон под трёхмерными травинками |
+| [Wooden Floor 02](https://polyhaven.com/a/wooden_floor_02) | wooden_floor_02_diff_1k.jpg и wooden_floor_02_nor_gl_1k.jpg | Настилы и ограждения |
+| [Brick Wall 09](https://polyhaven.com/a/brick_wall_09) | brick_wall_09_diff_1k.jpg и brick_wall_09_nor_gl_1k.jpg | Кирпичные фасады |
+| [Kloppenheim 05](https://polyhaven.com/a/kloppenheim_05_puresky) | kloppenheim_05_puresky_2k.hdr | Дневное небо и освещение |
+| [Rosendal Park Sunset](https://polyhaven.com/a/rosendal_park_sunset_puresky) | rosendal_park_sunset_puresky_1k.hdr | Закат и отражения |
+
+Файлы sunset.jpg и storm.jpg сняты в фоторежиме игры.
+
+## Иллюстрации
+
 Оба рисунка созданы встроенным инструментом ImageGen для этой игры. Они хранятся в исходниках и встроены в автономный HTML. Интерфейс, логотип и трёхмерные модели сделаны кодом.
 
 Изображения `tracks.jpg`, `playgrounds.jpg`, `garage.jpg` и `postcards.jpg` собраны из кадров самой игры. Первые три показывают маршруты и гараж в README, последнее используется в меню выбора трасс.

@@ -1,6 +1,6 @@
 {
   "name": "pocket-rush",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "scripts": {"build": "node build.mjs", "test": "node checks.mjs && node geometry-checks.mjs && node clearance.mjs && node park-checks.mjs"},

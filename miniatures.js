@@ -1,3 +1,6 @@
+import {van,facade,cedar} from './craft.js'
+import * as T from 'three'
+import {scan} from './daylight.js'
 import {group,box,cyl,sphere,ring,flat,paint,panel,label,batch} from './model.js'
 import {brick,rocket,tree,castle,shop,balloons} from './store.js'
 import {coast} from './districts.js'
@@ -14,6 +17,12 @@ function sign(s,color='#bf321e'){
  return signs.get(key)
 }
 export function masonry(){
+ const brick=scan('brick_wall_09_diff')
+ if(brick){
+  const normalMap=scan('brick_wall_09_nor_gl')
+  brick.repeat.set(2,2);normalMap.repeat.copy(brick.repeat)
+  return new T.MeshStandardMaterial({map:brick,normalMap,normalScale:new T.Vector2(.84,.84),roughness:.91,color:0xffe7c9,envMapIntensity:.38})
+ }
  let seed=325
  return label((c,w,h)=>{
   c.fillStyle='#dfb99a';c.fillRect(0,0,w,h)
@@ -45,8 +54,7 @@ function house(g,a,v){
   for(let x of [-10,0,10])for(let y of [5.34,16.94]){
    if(n===0&&y<10)continue
    box(r,white,x,y,d+.17,5.61,7.36,.43)
-   box(r,0x36576c,x,y,d+.44,4.75,6.59,.23)
-   box(r,0x82bdd1,x,y+1.73,d+.57,4.59,2.98,.05)
+   facade(r,x,y,d,v)
    box(r,white,x,y,d+.61,.24,6.8,.09);box(r,white,x,y,d+.61,5.06,.27,.1)
    box(r,white,x,y-3.69,d+.34,6,.46,.97)
    for(let s of [-1,1])box(r,v%2?0x185c59:0x304a67,x+s*3.46,y,d+.1,1.25,7.2,.28)
@@ -62,19 +70,7 @@ function house(g,a,v){
 function canopy(g,t,o){
  const v=o.variant
  if(o.kind==='van'){
-  box(g,iron,0,5.02,0,34,.72,16)
-  box(g,0xb72c21,0,7.84,0,36,5.21,17,.82)
-  box(g,white,-5,13,0,24,6.6,16.44,1)
-  box(g,0x21445a,5.84,13,0,4.3,5.63,16.56,.42)
-  box(g,cream,0,7.36,0,36.12,.86,17.1)
-  for(let i of [-1,1]){
-   panel(g,sign('SUNNY • MAIL','#bc301e'),-6,12.94,i*8.26,14,3.46,i<0?pi:0)
-   box(g,white,17.97,7.71,i*5.46,.23,1.48,3.01)
-   for(let j of [-1,1]){
-    const w=group(g,i*11,3.2,j*6.6)
-    for(let [r,d,c] of [[3.31,3,dark],[2.15,3.2,0xb1b4b5],[1.52,3.38,iron],[.79,3.51,white]])cyl(w,c,0,0,0,r,d,22).rotation.x=pi/2
-   }
-  }
+  van(g,sign('SUNNY • MAIL','#ad281b'))
  }else if(o.kind==='kitchen'){
   box(g,0xf5dfbb,0,26,0,89,1,72)
   for(let i of [-1,1]){
@@ -138,6 +134,7 @@ export function prop(g,o,t,a,movers){
  if(k==='house'){house(g,a,v);return}
  if(k==='leg'){box(g,oak,0,5.3,0,1.55,10.7,1.55);return}
  if(['kitchen','mine','skeleton','van'].includes(k)){canopy(g,t,o);return}
+ if(t.main==='grass'&&['tree','palm','shrub'].includes(k))return
  if(k==='tree'||k==='palm'){const b=group(g);b.scale.setScalar(k==='palm'?2:2.8);tree(b,0,0,k==='palm');return}
  if(k==='saloon'){saloon(g,v);return}
  if(k==='mail'){
@@ -148,8 +145,8 @@ export function prop(g,o,t,a,movers){
   cyl(g,0x315f53,0,4,0,3,8.5,16,1.12);cyl(g,0x193d3c,0,8.31,0,3.56,.85,16)
   for(let i=0;i<16;i++){let b=group(g,0,0,0,i*pi/8);box(b,0x37796d,0,4,3.15,.35,7,.23)}
  }else if(k==='fence'){
-  for(let i=-4;i<=4;i++){box(g,0xe5c285,i*2.12,4,0,1.89,12,.56);cyl(g,0xe5c285,i*2.12,10.56,0,1.34,1.29,4,.01)}
-  for(let y of [2,7])box(g,oak,0,y,0,19,.74,1.07)
+  for(let i=-4;i<=4;i++){box(g,cedar(),i*2.12,4,0,1.89,12,.56);cyl(g,0xe5c285,i*2.12,10.56,0,1.34,1.29,4,.01)}
+  for(let y of [2,7]){box(g,oak,0,y,0,19,.74,1.07);for(let j=-4;j<5;j++)for(let side of [-1,1])cyl(g,iron,j*2.12,y,side*.55,.095,.14,8).rotation.x=pi/2}
  }else if(k==='shrub')sphere(g,0x51832e,0,2.14,0,4,3.24,3.7)
  else if(k==='spray'||k==='fountain'){
   if(k==='fountain'){

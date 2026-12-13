@@ -1,3 +1,4 @@
+import {surfaceShader,shadowVertex,shareLight} from './surfacing.js'
 import * as T from 'three'
 import {mesh,texture} from './model.js'
 const palette={
@@ -31,7 +32,7 @@ function atlas(t,mask){
     c.fillStyle='#18243b38';c.fillRect(-o.w/2,-o.d/2,o.w,o.d)
    }else{
     const wide=['tree','palm','umbrella'].includes(o.kind)?11:o.w
-    c.fillStyle='#16163535'
+    c.fillStyle='#16163511'
     c.beginPath();c.moveTo(-wide/2,o.d/2);c.lineTo(-wide/2-o.h*.34,o.d/2-o.h*.31)
     c.lineTo(-wide/2-o.h*.34,-o.d/2-o.h*.31);c.lineTo(wide/2-o.h*.34,-o.d/2-o.h*.31);c.lineTo(wide/2,-o.d/2);c.lineTo(wide/2,o.d/2);c.fill()
     c.scale(wide+2,o.d+2)
@@ -69,17 +70,19 @@ export function paving(world,t,asphalt){
  map.flipY=false;mask.flipY=false;mask.colorSpace=''
  const {reflect,reflection,size,planeY,time,fogCol,fogDensity}=asphalt.uniforms
  const material=new T.ShaderMaterial({
-  uniforms:{map:{value:map},mask:{value:mask},reflect,reflection,size,planeY,time,fogCol,fogDensity,
-    storm:{value:+t.storm},light:{value:t.night?.72:1}},
+  lights:true,uniforms:{...shareLight(asphalt.uniforms),map:{value:map},mask:{value:mask},reflect,reflection,size,planeY,time,fogCol,fogDensity,
+    storm:{value:+t.storm}},
   vertexShader:`
+   ${shadowVertex}
    varying vec3 pos;
-   void main(){pos=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}
+   void main(){floorCoord(position);pos=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}
   `,
   fragmentShader:`
    varying vec3 pos;
    uniform sampler2D map,mask,reflection;
-   uniform float reflect,planeY,time,fogDensity,storm,light;
+   uniform float reflect,planeY,time,fogDensity,storm;
    uniform vec2 size;uniform vec3 fogCol;
+   ${surfaceShader}
    float hash(vec2 p){return fract(sin(dot(p,vec2(41.13,45.82)))*43758.5453);}
    float edge(float value){return abs(fract(value)-.5);}
    float grid(vec2 p,float w){return 1.-smoothstep(.5-w,.5,max(edge(p.x),edge(p.y)));}
@@ -93,7 +96,7 @@ export function paving(world,t,asphalt){
     float variation=.85+.11*sin(p.x*.68+cos(p.y*.37))+.045*fleck+.13*grain;
     float gloss=0.;
     if(m==0.||m==1.){
-     col*=1.+grain*.32+fleck*.075;
+     col*=1.+grain*.13+fleck*.055;
      if(m==1.)col*=.73+.27*grid(p/5.,.032);
     }else if(m==2.){
      col*=variation+.46*fleck+.28*grain+.15*step(.5,fract(p.x/8.));
@@ -118,12 +121,11 @@ export function paving(world,t,asphalt){
      vec2 b=p/vec2(1.13,9.);b.y+=.5*mod(floor(b.x),2.);
      col*=.94+.06*grain+.18*hash(floor(b))+.055*sin(p.x*49.+sin(p.y*2.));
      col*=.57+.43*grid(b,.033);
-     gloss=m==12.?.46:.13;
+     gloss=m==12.?.52:.17;
      if(m==12.)col+=.02*sin(p.x*8.+time*4.+p.y);
     }else col*=variation+grain*.24;
     vec2 screen=gl_FragCoord.xy/size;screen.y=1.-screen.y;
-    col=mix(col,texture2D(reflection,screen).rgb,gloss*reflect*(1.-smoothstep(.01,.8,abs(pos.y-planeY))));
-    col*=light;
+    col=surfaceLight(col,pos,screen,gloss,m==0.?1.:0.,m>=11.&&m<=13.?1.:0.,m==2.?1.:0.,m==4.||m==5.||m==15.?1.:0.,m==6.?1.:0.,storm,time);
     gl_FragColor=vec4(mix(col,fogCol,1.-exp(-fogDensity*fogDensity*d*d)),1.);
     #include <colorspace_fragment>
    }`

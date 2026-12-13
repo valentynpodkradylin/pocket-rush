@@ -1,3 +1,5 @@
+import {Film} from './film.js'
+import {lightingRig,prepareLight,moveLights} from './daylight.js'
 import {vehicle,studio} from './bodywork.js'
 import * as T from 'three'
 import {cars,delta,mix,clamp} from './sim.js'
@@ -28,7 +30,7 @@ function pickup(){
   c.strokeStyle='#fff99b';c.lineWidth=12;c.strokeRect(4,4,w-8,h-8)
   c.fillStyle='#132240';c.textAlign='center';c.font='italic 900 192px Exo, Arial';c.fillText('?',w/2,189)
  },224,224)
- box(g,m,0,0,0,1.01,1.01,1.01)
+ box(g,m,0,0,0,1.01,1.01,1.01,.078)
  return g
 }
 function lighting(g){
@@ -49,6 +51,7 @@ export class View{
   this.scene.background=new T.Color(0xbddffa)
   this.scene.fog=new T.FogExp2(0xc6e4ff,.006)
   lighting(this.scene)
+  lightingRig(this);this.film=new Film(r)
   this.hemi=this.scene.children[0]
   this.models=cars.map(vehicle)
   this.showroom=new T.Scene()
@@ -64,14 +67,16 @@ export class View{
  }
  resize(){
   this.w=innerWidth;this.h=innerHeight
-  this.scale=Math.min(devicePixelRatio,1.6,Math.sqrt(1760000/this.w/this.h))
+  const ultra=this.level===1,economy=this.level===2
+  this.scale=Math.min(devicePixelRatio,ultra?2:economy?1:1.6,Math.sqrt((ultra?4200000:economy?1120000:2180000)/this.w/this.h))
   this.resolution()
  }
  resolution(){
   const W=Math.floor(this.w*this.scale),H=Math.floor(this.h*this.scale)
   this.r.setSize(W,H,false)
   this.asphalt.uniforms.size.value.set(W,H)
-  this.ref.setSize(Math.floor(W*.36),Math.floor(H*.36))
+  const q=this.level===1?.62:.39
+  this.ref.setSize(Math.max(1,Math.floor(W*q)),Math.max(1,Math.floor(H*q)))
   this.camera.aspect=W/H;this.camera.updateProjectionMatrix()
  }
  setup(race,img){
@@ -80,7 +85,7 @@ export class View{
    if(this.world){
     this.scene.remove(this.world)
     const textures=new Set(),mats=new Set(),geos=new Set()
-    this.world.traverse(o=>{if(o.isMesh){geos.add(o.geometry);mats.add(o.material);if(o.material.map)textures.add(o.material.map)}})
+    this.world.traverse(o=>{if(o.isMesh){geos.add(o.geometry);mats.add(o.material);if(o.material.map&&!o.material.map.userData.library)textures.add(o.material.map)}})
     geos.forEach(g=>g.dispose())
     mats.forEach(m=>{
      if(m===this.asphalt)return
@@ -100,8 +105,7 @@ export class View{
    this.scene.background.setHex(track.sky)
    this.scene.fog.color.setHex(track.fog)
    this.asphalt.uniforms.fogCol.value.setHex(track.fog)
-   this.hemi.color.setHex(track.id===1?0xa2beff:0xfffaff)
-   this.hemi.intensity=track.id===1?1.28:1.86
+   prepareLight(this)
    const goal=pickup(),energy=battery()
    this.picks=race.boxes.concat(race.cells).map((b,i)=>{
     const fuel=i>=race.boxes.length
@@ -120,9 +124,9 @@ export class View{
    this.dust=Array.from({length:50},()=>sphere(this.scene,flat(0xffd382,{transparent:true,depthWrite:false}),0,0,0,.053))
    this.ready=true
   }
-  this.fpsTime=0;this.frames=0
+  this.fpsTime=0;this.frames=0;this.slow=false;this.stage=0
   this.resize()
-  this.zone=null;this.hdg=race.player.h;this.hit=0;this.fov=this.w<this.h?76:62
+  this.scene.fog.density=.0056;this.zone=null;this.hdg=race.player.h;this.hit=0;this.fov=this.w<this.h?76:62
   this.clock=0;this.skid=0;this.spark=0;this.lastSkid=0
   this.skids.concat(this.dust).forEach(m=>m.visible=false)
   this.models.forEach(m=>this.scene.remove(m.root))
@@ -150,27 +154,28 @@ export class View{
  }
  render(race,dt,opt,look=false){
   const p=race.player,cam=this.camera,track=race.track
+  if(this.level!==opt.quality){
+   this.level=opt.quality;this.slow=false;this.stage=0
+   this.resize()
+  }
+  const quality=opt.quality||(this.stage>=3?2:this.stage===2?4:3)
   const range=track.open?175:opt.quality===2||opt.quality===0&&this.slow?76:126
   for(const chunk of this.sections)chunk.g.visible=(p.x-chunk.x)**2+(p.z-chunk.z)**2<range*range
   let zone=track.zone(p.s)
   if(this.zone!==zone){
    this.zone=zone
    const special={space:0x29295b,arcade:0x47295e,reef:0x007aa4,stock:0x8595ae,parking:0x495271,metro:0x384c67}
-   const tint=special[zone.type]??track.fog
+   const tint=special[zone.type]??(['suburb','arena'].includes(track.theme)?0xffc695:track.fog)
    this.scene.fog.color.setHex(tint);this.asphalt.uniforms.fogCol.value.setHex(tint)
-   this.hemi.intensity=special[zone.type]?1.31:track.id===1?1.08:1.85
-   this.density=special[zone.type]?.016:track.id===1?.0052:.0066
+   this.density=special[zone.type]?.014:track.id===1?.0046:track.storm?.008:.0056
   }
   this.clock+=dt;this.hit*=Math.exp(-dt*8)
-  this.park?.animate(race,this.clock)
+  this.park?.animate(race,this.clock,quality)
   this.stars(race,this.clock)
   const flash=track.storm&&!opt.calm?Math.max(0,1-(race.time%13.7)*2.6):0
-  this.scene.children[1].intensity=track.night?.49+flash*1.52:2.16
-  this.scene.children[2].intensity=track.night?.72:1.23
-  if(track.night){
-   this.hemi.color.setHex(track.storm?0x9fc9ed:0x818cff)
-   this.hemi.intensity=.84+flash*.66
-  }
+  const night=!!(track.night||track.id===1)
+  const inside=['toys','market','stock','space','arcade','reef','parking','metro','pantry','cafe'].includes(zone.type)
+  moveLights(this,race,night,inside,flash,quality)
   this.asphalt.uniforms.time.value=this.clock
   this.scene.fog.density=mix(this.scene.fog.density,this.density,1-Math.exp(-dt*7))
   this.asphalt.uniforms.fogDensity.value=this.scene.fog.density
@@ -242,7 +247,7 @@ export class View{
    m.position.y+=m.userData.y*dt;m.userData.y-=dt*6
    if((m.material.opacity-=dt*2.35)<0)m.visible=false
   }
-  if(!p.spin)this.hdg+=delta(p.h-this.hdg)*(1-Math.exp(-dt*10))
+  if(!p.spin&&!this.photo)this.hdg+=delta(p.h-this.hdg)*(1-Math.exp(-dt*10))
   let h=this.hdg+(look?pi:0),portrait=this.w<this.h
   const dist=(portrait?8.65:7.76)+(opt.cam?1.69:0)+clamp(p.speed/26)*.83
   let x=Math.sin(h),z=-Math.cos(h)
@@ -295,23 +300,42 @@ export class View{
   cam.rotateZ(-p.steer*.023*clamp(p.speed/13))
   this.fov=mix(this.fov,(portrait?76:61)+clamp(p.speed/21)*7+(p.boost?9:0),1-Math.exp(-dt*6))
   cam.fov=this.fov;cam.aspect=this.w/this.h;cam.updateProjectionMatrix()
+  if(this.photo){
+   const {yaw,pitch,distance}=this.photo
+   const phi=p.h+yaw,dx=Math.sin(phi)*Math.cos(pitch),dz=-Math.cos(phi)*Math.cos(pitch)
+   const y=p.y+.64
+   let gap=distance
+   if(track.open){
+    for(let step=1.45;step<distance;step+=.18){
+     const a=p.x-dx*step,b=p.z-dz*step
+     if(track.solids.some(o=>o.h+o.y>y+Math.sin(pitch)*step&&Math.abs(o.x-a)<o.w*.5+.36&&Math.abs(o.z-b)<o.d*.5+.36)){
+      gap=Math.max(1.45,step-.21);break
+     }
+    }
+   }
+   cam.position.set(p.x-dx*gap,y+Math.sin(pitch)*gap,p.z-dz*gap)
+   if(track.open)cam.position.y=Math.max(cam.position.y,track.terrain(cam.position.x,cam.position.z)+.26)
+   cam.lookAt(p.x,y,p.z);cam.fov=portrait?58:39;cam.updateProjectionMatrix()
+   this.photo.focus=gap
+  }
   this.asphalt.uniforms.planeY.value=p.road
-  const reflect=Math.abs(p.slope)<.19&&opt.quality!==2&&!(opt.quality===0&&this.slow)&&!['beach','yard','cabinet','cliff','blocks','roof','garden'].includes(zone.type)&&(!track.open||['wet','cosmos','ice','marble','water','tile','teak','wood'].includes(surface))
+  const reflect=Math.abs(p.slope)<.19&&quality!==2&&quality!==4&&!['beach','yard','cabinet','cliff','blocks','roof','garden'].includes(zone.type)&&(!track.open||['street','wet','cosmos','ice','marble','water','tile','teak','wood'].includes(surface))
   this.asphalt.uniforms.reflect.value=reflect?1:0
   if(reflect){
    let mir=this.mirror;mir.copy(cam);mir.position.y=2*p.road-cam.position.y
    cam.getWorldDirection(this.dir??=new T.Vector3())
    this.dir.y*=-1;mir.lookAt(this.dir.add(mir.position))
-   mir.rotateZ(p.steer*.023*clamp(p.speed/13))
+   if(!this.photo)mir.rotateZ(p.steer*.023*clamp(p.speed/13))
    this.floor.visible=false;this.r.setRenderTarget(this.ref);this.r.render(this.scene,mir);this.r.setRenderTarget(null);this.floor.visible=true
   }
-  this.r.render(this.scene,cam)
+  this.film.render(this,night,quality,p.speed,this.sunDirection,opt.calm)
   if(dt>0&&opt.quality===0){
    this.fpsTime+=dt;this.frames++
    if(this.fpsTime>2.2){
-    if(this.frames/this.fpsTime<38){
+    if(this.frames/this.fpsTime<(this.stage===2?23:35)){
      this.slow=true
-     if(this.scale>.68){this.scale=Math.max(.66,this.scale*.82);this.resolution()}
+     if(this.stage<3)this.stage++
+     if(this.scale>.78){this.scale=Math.max(.76,this.scale*.84);this.resolution()}
     }
     this.frames=0;this.fpsTime=0
    }
